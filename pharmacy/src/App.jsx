@@ -5,6 +5,7 @@ import AddMedicinePage from './pages/AddMedicinePage'
 import DashboardPage from './pages/DashboardPage'
 import ReportsPage from './pages/ReportsPage'
 import SellMedicinePage from './pages/SellMedicinePage'
+import CustomersPage from './pages/CustomersPage'
 
 const routeLabels = {
   '/dashboard': 'Dashboard',
@@ -12,6 +13,7 @@ const routeLabels = {
   '/add-medicine': 'Add Medicine',
   '/reports': 'Reports',
   '/sell-medicine': 'Sell Medicine',
+  '/customers': 'Customers',
 }
 
 const routePaths = {
@@ -20,6 +22,7 @@ const routePaths = {
   'Add Medicine': '/add-medicine',
   Reports: '/reports',
   'Sell Medicine': '/sell-medicine',
+  Customers: '/customers',
 }
 
 function AppRoutes() {
@@ -40,6 +43,7 @@ function AppRoutes() {
         <Route path="/add-medicine" element={<AddMedicinePage onNavigate={navigateToPage} />} />
         <Route path="/reports" element={<ReportsPage onNavigate={navigateToPage} />} />
         <Route path="/sell-medicine" element={<SellMedicinePage onNavigate={navigateToPage} />} />
+        <Route path="/customers" element={<CustomersPage />} />
         <Route
           path="*"
           element={
