@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { AppContext } from "../context/AppContext";
 
 const Header = ({ onMenuClick }) => {
-  const {userLogin, setUserLogin }  = useContext(AppContext)
+  const { userLogin } = useContext(AppContext)
 
   
   return (

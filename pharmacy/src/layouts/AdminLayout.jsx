@@ -2,7 +2,7 @@ import { useState } from "react";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 
-function AdminLayout({ children }) {
+function AdminLayout({ children, activePage, onNavigate }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   return (
@@ -10,6 +10,8 @@ function AdminLayout({ children }) {
       <Sidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        activePage={activePage}
+        onNavigate={onNavigate}
       />
       <div className="pt-16 lg:pl-64">
         <Header onMenuClick={() => setIsSidebarOpen(true)} />

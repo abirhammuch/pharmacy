@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 const navigation = [
-  { label: "Dashboard", icon: LayoutDashboard, active: true },
+  { label: "Dashboard", icon: LayoutDashboard },
   { label: "Inventory", icon: Boxes },
   { label: "Add Medicine", icon: PackagePlus },
   { label: "Orders", icon: ShoppingCart },
@@ -18,7 +18,7 @@ const navigation = [
   { label: "Reports", icon: BarChart3 },
 ];
 
-const Sidebar = ({ isOpen, onClose }) => {
+const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
   return (
     <>
       {isOpen && (
@@ -36,12 +36,16 @@ const Sidebar = ({ isOpen, onClose }) => {
         }`}
       >
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {navigation.map(({ label, icon: Icon, active }) => (
+          {navigation.map(({ label, icon: Icon }) => (
             <button
               type="button"
               key={label}
+              onClick={() => {
+                onNavigate(label)
+                onClose()
+              }}
               className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                active
+                activePage === label
                   ? "bg-green-50 text-green-700"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
