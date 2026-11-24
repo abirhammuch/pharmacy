@@ -13,7 +13,7 @@ const navigation = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Inventory", icon: Boxes },
   { label: "Add Medicine", icon: PackagePlus },
-  { label: "Orders", icon: ShoppingCart },
+  { label: "Sell Medicine", icon: ShoppingCart },
   { label: "Customers", icon: Users },
   { label: "Reports", icon: BarChart3 },
 ];
