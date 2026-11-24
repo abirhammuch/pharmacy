@@ -7,6 +7,7 @@ import {
   TrendingUp,
   Boxes,
   CircleDollarSign,
+  ShoppingCart,
 } from "lucide-react";
 import dummyDrugs from "../assets/dummyDrugs";
 
@@ -15,9 +16,12 @@ const statusStyles = {
   "Low Stock": "bg-amber-50 text-amber-700",
   "Out of Stock": "bg-rose-50 text-rose-700",
 };
+const reportDate = new Date();
 
-function ReportsPage({ onNavigate }) {
+function ReportsPage() {
   const [period, setPeriod] = useState("This month");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const drugs = useMemo(() => {
     try {
       const saved = localStorage.getItem("pharmacy-inventory");
@@ -26,6 +30,48 @@ function ReportsPage({ onNavigate }) {
       return dummyDrugs;
     }
   }, []);
+  const sales = useMemo(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("pharmacy-sales") || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const filteredSales = useMemo(() => {
+    return sales.filter((sale) => {
+      const saleDate = new Date(sale.date);
+      if (Number.isNaN(saleDate.getTime())) return false;
+      if (period === "Today") {
+        return saleDate.toDateString() === reportDate.toDateString();
+      }
+      if (period === "Custom range") {
+        const saleDay = saleDate.toISOString().slice(0, 10);
+        return (!startDate || saleDay >= startDate) && (!endDate || saleDay <= endDate);
+      }
+      if (period === "This year") return saleDate.getFullYear() === reportDate.getFullYear();
+      if (period === "Last month") {
+        const previousMonth = reportDate.getMonth() === 0 ? 11 : reportDate.getMonth() - 1;
+        const previousMonthYear =
+          reportDate.getMonth() === 0 ? reportDate.getFullYear() - 1 : reportDate.getFullYear();
+        return (
+          saleDate.getFullYear() === previousMonthYear &&
+          saleDate.getMonth() === previousMonth
+        );
+      }
+      return (
+        saleDate.getFullYear() === reportDate.getFullYear() &&
+        saleDate.getMonth() === reportDate.getMonth()
+      );
+    });
+  }, [sales, period, startDate, endDate]);
+
+  const soldUnits = filteredSales.reduce(
+    (sum, sale) => sum + (sale.items || []).reduce((itemSum, item) => itemSum + Number(item.quantity || 0), 0),
+    0,
+  );
+  const salesRevenue = filteredSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
 
   const stockUnits = drugs.reduce((sum, drug) => sum + Number(drug.quantity || 0), 0);
   const purchaseValue = drugs.reduce(
@@ -82,6 +128,31 @@ function ReportsPage({ onNavigate }) {
     URL.revokeObjectURL(url);
   };
 
+  const exportSalesCsv = () => {
+    const headers = ["Sale ID", "Date", "Customer", "Payment Method", "Medicine", "Quantity", "Unit Price", "Subtotal"];
+    const rows = filteredSales.flatMap((sale) =>
+      (sale.items || []).map((item) => [
+        sale.id,
+        sale.date,
+        sale.customer,
+        sale.paymentMethod,
+        item.name,
+        item.quantity,
+        item.price,
+        item.subtotal,
+      ]),
+    );
+    const csv = [headers, ...rows]
+      .map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(","))
+      .join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "sold-medicines-report.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="mx-auto max-w-[1440px]">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -96,10 +167,36 @@ function ReportsPage({ onNavigate }) {
             onChange={(event) => setPeriod(event.target.value)}
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 outline-none focus:border-green-500"
           >
+            <option>Today</option>
             <option>This month</option>
             <option>Last month</option>
             <option>This year</option>
+            <option>Custom range</option>
           </select>
+          {period === "Custom range" && (
+            <>
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                From
+                <input
+                  type="date"
+                  value={startDate}
+                  max={endDate || undefined}
+                  onChange={(event) => setStartDate(event.target.value)}
+                  className="h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-green-500"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                To
+                <input
+                  type="date"
+                  value={endDate}
+                  min={startDate || undefined}
+                  onChange={(event) => setEndDate(event.target.value)}
+                  className="h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-green-500"
+                />
+              </label>
+            </>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
@@ -140,6 +237,20 @@ function ReportsPage({ onNavigate }) {
           value={lowStock.length.toLocaleString()}
           note="Below minimum level"
           tone="amber"
+        />
+        <ReportMetric
+          icon={ShoppingCart}
+          label="Units sold"
+          value={soldUnits.toLocaleString()}
+          note={`${filteredSales.length} recorded sales · ${period.toLowerCase()}`}
+          tone="green"
+        />
+        <ReportMetric
+          icon={CircleDollarSign}
+          label="Sales revenue"
+          value={`ETB ${salesRevenue.toLocaleString()}`}
+          note={`Recorded sales · ${period.toLowerCase()}`}
+          tone="blue"
         />
         <ReportMetric
           icon={CalendarDays}
@@ -198,50 +309,64 @@ function ReportsPage({ onNavigate }) {
       </div>
 
       <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Inventory report</h2>
-            <p className="mt-1 text-xs text-slate-500">Detailed medicine stock summary</p>
+            <h2 className="text-base font-bold text-slate-900">Sold medicines</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {period === "Custom range"
+                ? `Recorded sales${startDate || endDate ? ` from ${startDate || "any date"} to ${endDate || "any date"}` : " for all dates"}`
+                : `Recorded sales for ${period.toLowerCase()}`}
+            </p>
           </div>
           <button
             type="button"
-            onClick={() => onNavigate("Inventory")}
-            className="text-sm font-semibold text-green-600 hover:text-green-700"
+            onClick={exportSalesCsv}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
           >
-            Open inventory
+            <Download size={15} />
+            Export sales
           </button>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th className="px-5 py-3">Medicine</th>
-                <th className="px-5 py-3">Category</th>
-                <th className="px-5 py-3">Quantity</th>
-                <th className="px-5 py-3">Purchase value</th>
-                <th className="px-5 py-3">Selling value</th>
-                <th className="px-5 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {drugs.map((drug) => (
-                <tr key={drug.id} className="text-sm text-slate-700">
-                  <td className="px-5 py-4 font-semibold text-slate-900">{drug.name}</td>
-                  <td className="px-5 py-4">{drug.category}</td>
-                  <td className="px-5 py-4">{drug.quantity} {drug.unit}</td>
-                  <td className="px-5 py-4">ETB {(Number(drug.quantity) * Number(drug.purchasePrice)).toLocaleString()}</td>
-                  <td className="px-5 py-4">ETB {(Number(drug.quantity) * Number(drug.sellingPrice)).toLocaleString()}</td>
-                  <td className="px-5 py-4">
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[drug.status]}`}>
-                      {drug.status}
-                    </span>
-                  </td>
+        {filteredSales.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th className="px-5 py-3">Sale</th>
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3">Medicine sold</th>
+                  <th className="px-5 py-3">Quantity</th>
+                  <th className="px-5 py-3">Payment</th>
+                  <th className="px-5 py-3">Subtotal</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredSales.flatMap((sale) =>
+                  (sale.items || []).map((item, index) => (
+                    <tr key={`${sale.id}-${item.id}-${index}`} className="text-sm text-slate-700">
+                      <td className="px-5 py-4 font-semibold text-slate-900">{sale.id}</td>
+                      <td className="px-5 py-4">{new Date(sale.date).toLocaleString()}</td>
+                      <td className="px-5 py-4">{sale.customer || "Walk-in customer"}</td>
+                      <td className="px-5 py-4 font-medium">{item.name}</td>
+                      <td className="px-5 py-4">{item.quantity}</td>
+                      <td className="px-5 py-4">{sale.paymentMethod}</td>
+                      <td className="px-5 py-4">ETB {Number(item.subtotal || 0).toLocaleString()}</td>
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="px-5 py-12 text-center">
+            <ShoppingCart className="mx-auto text-slate-300" size={28} />
+            <p className="mt-3 text-sm font-medium text-slate-700">No sold medicines for this period</p>
+            <p className="mt-1 text-xs text-slate-500">Completed sales will be listed here.</p>
+          </div>
+        )}
       </section>
+
     </div>
   );
 }
