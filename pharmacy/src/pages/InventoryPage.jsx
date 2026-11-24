@@ -7,7 +7,6 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  X,
 } from "lucide-react";
 import dummyDrugs from "../assets/dummyDrugs";
 
@@ -17,12 +16,18 @@ const statusStyles = {
   "Out of Stock": "bg-rose-50 text-rose-700 ring-rose-600/10",
 };
 
-function InventoryPage() {
-  const [drugs, setDrugs] = useState(dummyDrugs);
+function InventoryPage({ onNavigate }) {
+  const [drugs] = useState(() => {
+    try {
+      const saved = localStorage.getItem("pharmacy-inventory");
+      return saved ? JSON.parse(saved) : dummyDrugs;
+    } catch {
+      return dummyDrugs;
+    }
+  });
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All categories");
   const [status, setStatus] = useState("All statuses");
-  const [showModal, setShowModal] = useState(false);
 
   const categories = useMemo(
     () => ["All categories", ...new Set(drugs.map((drug) => drug.category))],
@@ -51,39 +56,6 @@ function InventoryPage() {
     out: drugs.filter((drug) => drug.status === "Out of Stock").length,
   };
 
-  const addMedicine = (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const quantity = Number(form.get("quantity"));
-    const minStock = Number(form.get("minStock"));
-    const nextStatus =
-      quantity === 0 ? "Out of Stock" : quantity <= minStock ? "Low Stock" : "In Stock";
-    setDrugs((current) => [
-      ...current,
-      {
-        id: Date.now(),
-        name: form.get("name"),
-        genericName: form.get("genericName"),
-        brandName: form.get("brandName") || form.get("name"),
-        category: form.get("category"),
-        type: "Tablet",
-        strength: form.get("strength"),
-        manufacturer: form.get("manufacturer"),
-        batchNumber: form.get("batchNumber"),
-        purchasePrice: Number(form.get("purchasePrice")),
-        sellingPrice: Number(form.get("sellingPrice")),
-        quantity,
-        unit: "Tablet",
-        minStock,
-        manufactureDate: "2026-01-01",
-        expiryDate: form.get("expiryDate"),
-        supplier: "New Supplier",
-        status: nextStatus,
-      },
-    ]);
-    setShowModal(false);
-  };
-
   return (
     <div className="mx-auto max-w-[1440px]">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -93,7 +65,7 @@ function InventoryPage() {
         </div>
         <button
           type="button"
-          onClick={() => setShowModal(true)}
+          onClick={() => onNavigate("Add Medicine")}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700"
         >
           <Plus size={18} />
@@ -191,44 +163,6 @@ function InventoryPage() {
         </div>
       </section>
 
-      {showModal && (
-        <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/40 p-4" onMouseDown={() => setShowModal(false)}>
-          <form
-            onSubmit={addMedicine}
-            onMouseDown={(event) => event.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <h2 className="text-lg font-bold text-slate-900">Add medicine</h2>
-              <button type="button" onClick={() => setShowModal(false)} className="rounded-md p-1 text-slate-400 hover:bg-slate-100">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="grid gap-4 p-6 sm:grid-cols-2">
-              <FormField label="Medicine name" name="name" required />
-              <FormField label="Generic name" name="genericName" required />
-              <FormField label="Brand name" name="brandName" />
-              <FormField label="Category" name="category" required />
-              <FormField label="Strength" name="strength" placeholder="500mg" required />
-              <FormField label="Manufacturer" name="manufacturer" required />
-              <FormField label="Batch number" name="batchNumber" required />
-              <FormField label="Expiry date" name="expiryDate" type="date" required />
-              <FormField label="Quantity" name="quantity" type="number" min="0" defaultValue="0" required />
-              <FormField label="Minimum stock" name="minStock" type="number" min="0" defaultValue="50" required />
-              <FormField label="Purchase price" name="purchasePrice" type="number" min="0" step="0.01" required />
-              <FormField label="Selling price" name="sellingPrice" type="number" min="0" step="0.01" required />
-            </div>
-            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
-              <button type="button" onClick={() => setShowModal(false)} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600">
-                Cancel
-              </button>
-              <button type="submit" className="h-10 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white hover:bg-green-700">
-                Add medicine
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
@@ -267,21 +201,6 @@ function FilterSelect({ value, onChange, options }) {
       </select>
       <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
     </div>
-  );
-}
-
-function FormField({ label, name, type = "text", required, ...props }) {
-  return (
-    <label className="text-sm font-medium text-slate-700">
-      {label}
-      <input
-        name={name}
-        type={type}
-        required={required}
-        {...props}
-        className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
-      />
-    </label>
   );
 }
 
