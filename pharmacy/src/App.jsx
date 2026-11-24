@@ -3,17 +3,20 @@ import AdminLayout from './layouts/AdminLayout'
 import InventoryPage from './pages/InventoryPage'
 import AddMedicinePage from './pages/AddMedicinePage'
 import DashboardPage from './pages/DashboardPage'
+import ReportsPage from './pages/ReportsPage'
 
 const routeLabels = {
   '/dashboard': 'Dashboard',
   '/inventory': 'Inventory',
   '/add-medicine': 'Add Medicine',
+  '/reports': 'Reports',
 }
 
 const routePaths = {
   Dashboard: '/dashboard',
   Inventory: '/inventory',
   'Add Medicine': '/add-medicine',
+  Reports: '/reports',
 }
 
 function AppRoutes() {
@@ -32,6 +35,7 @@ function AppRoutes() {
         <Route path="/dashboard" element={<DashboardPage onNavigate={navigateToPage} />} />
         <Route path="/inventory" element={<InventoryPage onNavigate={navigateToPage} />} />
         <Route path="/add-medicine" element={<AddMedicinePage onNavigate={navigateToPage} />} />
+        <Route path="/reports" element={<ReportsPage onNavigate={navigateToPage} />} />
         <Route
           path="*"
           element={
