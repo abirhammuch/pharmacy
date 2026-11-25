@@ -66,10 +66,15 @@ export async function registerUser(req, res, next) {
   }
 }
 
-export async function loginUser(req, res, next) {
+async function authenticateUser(req, res, next, requiredRole) {
   const { email, password } = req.body ?? {};
 
-  if (typeof email !== "string" || typeof password !== "string" || !password) {
+  if (
+    typeof email !== "string" ||
+    !email.trim() ||
+    typeof password !== "string" ||
+    !password
+  ) {
     return res.status(400).json({ message: "Email and password are required" });
   }
 
@@ -85,8 +90,20 @@ export async function loginUser(req, res, next) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
+    if (requiredRole && user.role !== requiredRole) {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+
     return sendAuthResponse(res, user);
   } catch (error) {
     return next(error);
   }
+}
+
+export function loginUser(req, res, next) {
+  return authenticateUser(req, res, next);
+}
+
+export function loginAdmin(req, res, next) {
+  return authenticateUser(req, res, next, "admin");
 }
