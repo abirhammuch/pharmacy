@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 import mongoose from "mongoose";
 import userRoutes from "./routes/userRoutes.js";
+import medicineRoutes from "./routes/medicineRoutes.js";
 
 dotenv.config();
 
@@ -16,6 +17,7 @@ app.use(
 
 app.use(express.json());
 app.use("/api/users", userRoutes);
+app.use("/api/medicines", medicineRoutes);
 
 app.get("/", (req, res) => {
   res.json({
