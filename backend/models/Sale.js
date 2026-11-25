@@ -1,0 +1,82 @@
+import mongoose from "mongoose";
+
+const saleItemSchema = new mongoose.Schema(
+  {
+    medicine: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Medicine",
+      required: false,
+    },
+    medicineId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    price: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    subtotal: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { _id: false },
+);
+
+const saleSchema = new mongoose.Schema(
+  {
+    saleId: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    date: {
+      type: Date,
+      required: true,
+      default: Date.now,
+    },
+    customer: {
+      type: String,
+      trim: true,
+      default: "Walk-in customer",
+    },
+    paymentMethod: {
+      type: String,
+      required: true,
+      enum: ["Cash", "Card", "Mobile Money"],
+      trim: true,
+    },
+    items: {
+      type: [saleItemSchema],
+      required: true,
+      validate: {
+        validator: (items) => items.length > 0,
+        message: "A sale must contain at least one medicine",
+      },
+    },
+    total: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { timestamps: true },
+);
+
+const Sale = mongoose.models.Sale || mongoose.model("Sale", saleSchema);
+
+export default Sale;
