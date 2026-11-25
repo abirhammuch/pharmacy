@@ -1,13 +1,15 @@
-
 import {
   BarChart3,
   Boxes,
   LayoutDashboard,
+  LogOut,
   PackagePlus,
-  Settings,
   ShoppingCart,
   Users,
 } from "lucide-react";
+import { useContext } from "react";
+import { useNavigate } from "react-router-dom";
+import { AppContext } from "../context/AppContext";
 
 const navigation = [
   { label: "Dashboard", icon: LayoutDashboard },
@@ -19,6 +21,16 @@ const navigation = [
 ];
 
 const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
+  const { auth, logout } = useContext(AppContext);
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    const role = auth.user?.role;
+    logout();
+    onClose();
+    navigate(role === "admin" ? "/admin/login" : "/", { replace: true });
+  };
+
   return (
     <>
       {isOpen && (
@@ -41,8 +53,8 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
               type="button"
               key={label}
               onClick={() => {
-                onNavigate(label)
-                onClose()
+                onNavigate(label);
+                onClose();
               }}
               className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                 activePage === label
@@ -59,10 +71,11 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
         <div className="border-t border-slate-200 p-3">
           <button
             type="button"
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-700"
           >
-            <Settings size={19} />
-            <span>Settings</span>
+            <LogOut size={19} />
+            <span>Logout</span>
           </button>
         </div>
       </aside>
