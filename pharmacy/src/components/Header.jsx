@@ -10,7 +10,7 @@ const Header = ({ onMenuClick }) => {
   const handleLogout = () => {
     const role = auth.user?.role;
     logout();
-    navigate(role === "admin" ? "/admin/login" : "/", { replace: true });
+    navigate(role === "admin" ? "/admin/login" : "/login", { replace: true });
   };
 
   return (
@@ -18,7 +18,9 @@ const Header = ({ onMenuClick }) => {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate("/")}
+          onClick={() =>
+            navigate(auth.user?.role === "admin" ? "/admin" : "/seller")
+          }
           className="flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-green-600"
           aria-label="Go to home"
         >

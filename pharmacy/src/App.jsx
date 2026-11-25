@@ -18,6 +18,8 @@ import AuthPage from "./pages/AuthPage";
 import { AppContext } from "./context/AppContext";
 
 const routeLabels = {
+  "/seller": "Dashboard",
+  "/admin": "Dashboard",
   "/dashboard": "Dashboard",
   "/inventory": "Inventory",
   "/add-medicine": "Add Medicine",
@@ -42,7 +44,13 @@ function AppRoutes() {
   const activePage = routeLabels[location.pathname] || "";
 
   const navigateToPage = (page) => {
-    navigate(routePaths[page] || "/dashboard");
+    if (page === "Dashboard") {
+      navigate(auth.user?.role === "admin" ? "/admin" : "/seller");
+      return;
+    }
+    navigate(
+      routePaths[page] || (auth.user?.role === "admin" ? "/admin" : "/seller"),
+    );
   };
 
   if (!userLogin) {
@@ -57,6 +65,14 @@ function AppRoutes() {
           path="/admin/login"
           element={<AuthPage onLogin={login} role="admin" />}
         />
+        <Route
+          path="/seller"
+          element={<AuthPage onLogin={login} role="seller" />}
+        />
+        <Route
+          path="/admin"
+          element={<AuthPage onLogin={login} role="admin" />}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
@@ -64,12 +80,31 @@ function AppRoutes() {
 
   const role = auth.user?.role;
 
-  if (role === "seller" && location.pathname === "/admin/login") {
-    return <Navigate to="/" replace />;
+  if (
+    role === "seller" &&
+    ["/admin", "/admin/login", "/dashboard"].includes(location.pathname)
+  ) {
+    return <Navigate to="/seller" replace />;
+  }
+
+  if (
+    role === "admin" &&
+    ["/", "/login", "/seller", "/admin/login", "/dashboard"].includes(
+      location.pathname,
+    )
+  ) {
+    return <Navigate to="/admin" replace />;
   }
 
   if (location.pathname === "/login") {
-    return <Navigate to={role === "admin" ? "/admin/login" : "/"} replace />;
+    return <Navigate to={role === "admin" ? "/admin" : "/seller"} replace />;
+  }
+
+  if (
+    role === "seller" &&
+    ["/add-medicine", "/customers"].includes(location.pathname)
+  ) {
+    return <Navigate to="/seller" replace />;
   }
 
   return (
@@ -77,15 +112,23 @@ function AppRoutes() {
       <Routes>
         <Route
           path="/"
+          element={
+            <Navigate to={role === "admin" ? "/admin" : "/seller"} replace />
+          }
+        />
+        <Route
+          path="/seller"
           element={<DashboardPage onNavigate={navigateToPage} />}
         />
         <Route
-          path="/admin/login"
+          path="/admin"
           element={<DashboardPage onNavigate={navigateToPage} />}
         />
         <Route
           path="/dashboard"
-          element={<DashboardPage onNavigate={navigateToPage} />}
+          element={
+            <Navigate to={role === "admin" ? "/admin" : "/seller"} replace />
+          }
         />
         <Route
           path="/inventory"

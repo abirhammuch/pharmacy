@@ -23,12 +23,20 @@ const navigation = [
 const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
   const { auth, logout } = useContext(AppContext);
   const navigate = useNavigate();
+  const visibleNavigation =
+    auth.user?.role === "seller"
+      ? navigation.filter(({ label }) =>
+          ["Dashboard", "Inventory", "Sell Medicine", "Reports"].includes(
+            label,
+          ),
+        )
+      : navigation;
 
   const handleLogout = () => {
     const role = auth.user?.role;
     logout();
     onClose();
-    navigate(role === "admin" ? "/admin/login" : "/", { replace: true });
+    navigate(role === "admin" ? "/admin/login" : "/login", { replace: true });
   };
 
   return (
@@ -48,7 +56,7 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
         }`}
       >
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {navigation.map(({ label, icon: Icon }) => (
+          {visibleNavigation.map(({ label, icon: Icon }) => (
             <button
               type="button"
               key={label}

@@ -4,8 +4,19 @@ import { Eye, EyeOff, LockKeyhole, Pill, ShieldCheck } from "lucide-react";
 
 const AuthPage = ({ onLogin, role = "seller" }) => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const credentialKey = `pharmacyRemembered${role === "admin" ? "Admin" : "Seller"}`;
+  const [rememberedCredentials] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(credentialKey) || "null");
+    } catch {
+      return null;
+    }
+  });
+  const [email, setEmail] = useState(rememberedCredentials?.email || "");
+  const [password, setPassword] = useState(
+    rememberedCredentials?.password || "",
+  );
+  const [rememberMe, setRememberMe] = useState(Boolean(rememberedCredentials));
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -44,8 +55,17 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
         );
       }
 
+      if (rememberMe) {
+        localStorage.setItem(
+          credentialKey,
+          JSON.stringify({ email: email.trim(), password }),
+        );
+      } else {
+        localStorage.removeItem(credentialKey);
+      }
+
       onLogin(data);
-      navigate(role === "admin" ? "/admin/login" : "/", { replace: true });
+      navigate(role === "admin" ? "/admin" : "/seller", { replace: true });
     } catch (requestError) {
       setError(
         requestError.message === "Failed to fetch"
@@ -58,8 +78,8 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
   };
 
   return (
-    <main className="grid min-h-screen bg-[#edf8f1] lg:grid-cols-[1.08fr_0.92fr]">
-      <section className="relative hidden overflow-hidden bg-[#bdebd1] lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+    <main className="grid min-h-screen bg-green-50 lg:grid-cols-[1.08fr_0.92fr]">
+      <section className="relative hidden overflow-hidden bg-green-600 lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
         <div
           className="absolute inset-0 opacity-60"
           style={{
@@ -71,10 +91,10 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="relative flex items-center gap-3 rounded-lg text-left text-[#174936] outline-none focus-visible:ring-2 focus-visible:ring-[#22644b]"
+          className="relative flex items-center gap-3 rounded-lg text-left text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
           aria-label="Go to seller login"
         >
-          <div className="grid h-11 w-11 place-items-center rounded-lg border border-[#78bc96] bg-white/50">
+          <div className="grid h-11 w-11 place-items-center rounded-lg border border-white/40 bg-white/20">
             <Pill size={24} strokeWidth={2.2} />
           </div>
           <span className="text-2xl font-bold">Wereb Pharmacy</span>
@@ -84,15 +104,15 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
           <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg bg-[#f2c94c] text-[#12372a]">
             <ShieldCheck size={30} />
           </div>
-          <h1 className="text-5xl leading-[1.08] font-bold text-[#174936] xl:text-6xl">
+          <h1 className="text-5xl leading-[1.08] font-bold text-white xl:text-6xl">
             Care you can trust, management you can rely on.
           </h1>
-          <p className="mt-6 max-w-lg text-lg leading-8 text-[#3d6655]">
+          <p className="mt-6 max-w-lg text-lg leading-8 text-green-950">
             Secure access to inventory, sales, and pharmacy operations.
           </p>
         </div>
 
-        <p className="relative text-sm text-[#527865]">
+        <p className="relative text-sm text-green-950">
           Wereb Pharmacy Management System
         </p>
       </section>
@@ -105,16 +125,16 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
             className="mb-10 flex items-center gap-3 rounded-lg text-left lg:hidden"
             aria-label="Go to seller login"
           >
-            <div className="grid h-10 w-10 place-items-center rounded-lg bg-[#12372a] text-white">
+            <div className="grid h-10 w-10 place-items-center rounded-lg bg-green-500 text-white">
               <Pill size={21} />
             </div>
-            <span className="text-xl font-bold text-[#17352a]">
+            <span className="text-xl font-bold text-green-800">
               Wereb Pharmacy
             </span>
           </button>
 
           <div>
-            <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-[#4f8067]">
+            <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-green-600">
               {role === "admin" ? "Admin login" : "Seller login"}
             </p>
             <h2 className="text-3xl font-bold text-[#17352a] sm:text-4xl">
@@ -140,7 +160,7 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="admin@wereb.com"
-                className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#2d7658] focus:ring-3 focus:ring-[#2d7658]/10"
+                className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:ring-3 focus:ring-green-500/10"
               />
             </div>
 
@@ -163,7 +183,7 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
-                  className="h-12 w-full rounded-lg border border-slate-300 bg-white py-3 pr-12 pl-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#2d7658] focus:ring-3 focus:ring-[#2d7658]/10"
+                  className="h-12 w-full rounded-lg border border-slate-300 bg-white py-3 pr-12 pl-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:ring-3 focus:ring-green-500/10"
                 />
                 <button
                   type="button"
@@ -175,6 +195,16 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
                 </button>
               </div>
             </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-600">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(event) => setRememberMe(event.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-green-500"
+              />
+              Remember me
+            </label>
 
             {error && (
               <div
@@ -188,7 +218,7 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
             <button
               type="submit"
               disabled={loading}
-              className="h-12 w-full rounded-lg bg-[#22644b] text-sm font-bold text-white shadow-[0_8px_20px_rgba(34,100,75,0.18)] transition hover:bg-[#18533d] disabled:cursor-not-allowed disabled:opacity-60"
+              className="h-12 w-full rounded-lg bg-green-500 text-sm font-bold text-white shadow-[0_8px_20px_rgba(34,197,94,0.20)] transition hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Signing in..." : "Sign in"}
             </button>
