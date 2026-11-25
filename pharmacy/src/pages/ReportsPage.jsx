@@ -6,10 +6,19 @@ import {
   Printer,
   TrendingUp,
   Boxes,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   ShoppingCart,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+
+const exportTimestamp = () => {
+  const now = new Date();
+  const date = now.toISOString().slice(0, 10);
+  const time = now.toTimeString().slice(0, 8).replaceAll(":", "-");
+  return `${date}_${time}`;
+};
 
 const statusStyles = {
   "In Stock": "bg-emerald-50 text-emerald-700",
@@ -27,6 +36,8 @@ function ReportsPage() {
   const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   useEffect(() => {
     const loadReportData = async () => {
@@ -116,6 +127,29 @@ function ReportsPage() {
       ),
     0,
   );
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [period, startDate, endDate, sales]);
+
+  const soldItems = useMemo(
+    () =>
+      filteredSales.flatMap((sale) =>
+        (sale.items || []).map((item, index) => ({
+          ...item,
+          saleId: sale.saleId,
+          saleIdKey: sale._id || sale.saleId,
+          date: sale.date,
+          customer: sale.customer || "Walk-in customer",
+          paymentMethod: sale.paymentMethod,
+          itemIndex: index,
+        })),
+      ),
+    [filteredSales],
+  );
+  const totalPages = Math.max(1, Math.ceil(soldItems.length / pageSize));
+  const pageStart = (currentPage - 1) * pageSize;
+  const paginatedSoldItems = soldItems.slice(pageStart, pageStart + pageSize);
+
   const salesRevenue = filteredSales.reduce(
     (sum, sale) => sum + Number(sale.total || 0),
     0,
@@ -186,7 +220,7 @@ function ReportsPage() {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "inventory-report.csv";
+    link.download = `inventory-report_${exportTimestamp()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -226,7 +260,7 @@ function ReportsPage() {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "sold-medicines-report.csv";
+    link.download = `sold-medicines-report_${exportTimestamp()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -457,30 +491,26 @@ function ReportsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredSales.flatMap((sale) =>
-                  (sale.items || []).map((item, index) => (
-                    <tr
-                      key={`${sale._id || sale.saleId}-${item.medicineId || item.name}-${index}`}
-                      className="text-sm text-slate-700"
-                    >
-                      <td className="px-5 py-4 font-semibold text-slate-900">
-                        {sale.saleId}
-                      </td>
-                      <td className="px-5 py-4">
-                        {new Date(sale.date).toLocaleString()}
-                      </td>
-                      <td className="px-5 py-4">
-                        {sale.customer || "Walk-in customer"}
-                      </td>
-                      <td className="px-5 py-4 font-medium">{item.name}</td>
-                      <td className="px-5 py-4">{item.quantity}</td>
-                      <td className="px-5 py-4">{sale.paymentMethod}</td>
-                      <td className="px-5 py-4">
-                        ETB {Number(item.subtotal || 0).toLocaleString()}
-                      </td>
-                    </tr>
-                  )),
-                )}
+                {paginatedSoldItems.map((item) => (
+                  <tr
+                    key={`${item.saleIdKey}-${item.medicineId || item.name}-${item.itemIndex}`}
+                    className="text-sm text-slate-700"
+                  >
+                    <td className="px-5 py-4 font-semibold text-slate-900">
+                      {item.saleId}
+                    </td>
+                    <td className="px-5 py-4">
+                      {new Date(item.date).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-4">{item.customer}</td>
+                    <td className="px-5 py-4 font-medium">{item.name}</td>
+                    <td className="px-5 py-4">{item.quantity}</td>
+                    <td className="px-5 py-4">{item.paymentMethod}</td>
+                    <td className="px-5 py-4">
+                      ETB {Number(item.subtotal || 0).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -493,6 +523,41 @@ function ReportsPage() {
             <p className="mt-1 text-xs text-slate-500">
               Completed sales will be listed here.
             </p>
+          </div>
+        )}
+
+        {soldItems.length > 0 && (
+          <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-slate-500">
+              Showing {pageStart + 1}-
+              {Math.min(pageStart + pageSize, soldItems.length)} of{" "}
+              {soldItems.length} sold items
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                disabled={currentPage === 1 || loading}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronLeft size={16} />
+                Previous
+              </button>
+              <span className="min-w-20 text-center text-xs font-semibold text-slate-500">
+                Page {Math.min(currentPage, totalPages)} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((page) => Math.min(totalPages, page + 1))
+                }
+                disabled={currentPage >= totalPages || loading}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+                <ChevronRight size={16} />
+              </button>
+            </div>
           </div>
         )}
       </section>

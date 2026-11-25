@@ -14,6 +14,7 @@ import { AppContext } from "../context/AppContext";
 function DashboardPage({ onNavigate }) {
   const { auth } = useContext(AppContext);
   const [drugs, setDrugs] = useState([]);
+  const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -26,16 +27,29 @@ function DashboardPage({ onNavigate }) {
         const tokenKey =
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
-        const response = await fetch("http://localhost:5000/api/medicines", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
+        const headers = { Authorization: `Bearer ${token}` };
+        const [medicineResponse, salesResponse] = await Promise.all([
+          fetch("http://localhost:5000/api/medicines", { headers }),
+          fetch("http://localhost:5000/api/sales", { headers }),
+        ]);
+        const [medicineData, salesData] = await Promise.all([
+          medicineResponse.json(),
+          salesResponse.json(),
+        ]);
 
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to load dashboard data.");
+        if (!medicineResponse.ok) {
+          throw new Error(
+            medicineData.message || "Unable to load dashboard data.",
+          );
+        }
+        if (!salesResponse.ok) {
+          throw new Error(
+            salesData.message || "Unable to load sales analytics.",
+          );
         }
 
-        setDrugs(Array.isArray(data) ? data : []);
+        setDrugs(Array.isArray(medicineData) ? medicineData : []);
+        setSales(Array.isArray(salesData) ? salesData : []);
       } catch (requestError) {
         setError(
           requestError.message === "Failed to fetch"
@@ -63,23 +77,45 @@ function DashboardPage({ onNavigate }) {
   const outOfStock = drugs.filter((drug) => drug.status === "Out of Stock");
   const attentionItems = [...lowStock, ...outOfStock].slice(0, 5);
 
-  const categoryDistribution = useMemo(() => {
-    const totals = drugs.reduce((categories, drug) => {
-      const category = drug.category || "Other";
-      categories[category] =
-        (categories[category] || 0) + Number(drug.quantity || 0);
-      return categories;
-    }, {});
+  const analytics = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-    return Object.entries(totals)
-      .sort(([, first], [, second]) => second - first)
-      .slice(0, 7);
-  }, [drugs]);
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(today);
+      date.setDate(today.getDate() - (6 - index));
+      const nextDate = new Date(date);
+      nextDate.setDate(date.getDate() + 1);
 
-  const maxCategoryUnits = Math.max(
-    1,
-    ...categoryDistribution.map(([, units]) => units),
-  );
+      const daySales = sales.filter((sale) => {
+        const saleDate = new Date(sale.date);
+        return saleDate >= date && saleDate < nextDate;
+      });
+
+      return {
+        label: date.toLocaleDateString(undefined, { weekday: "short" }),
+        dateLabel: date.toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+        }),
+        revenue: daySales.reduce(
+          (sum, sale) => sum + Number(sale.total || 0),
+          0,
+        ),
+        units: daySales.reduce(
+          (sum, sale) =>
+            sum +
+            (sale.items || []).reduce(
+              (itemSum, item) => itemSum + Number(item.quantity || 0),
+              0,
+            ),
+          0,
+        ),
+      };
+    });
+  }, [sales]);
+
+  const maxRevenue = Math.max(1, ...analytics.map((day) => day.revenue));
 
   return (
     <div className="mx-auto max-w-[1440px]">
@@ -152,44 +188,65 @@ function DashboardPage({ onNavigate }) {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Inventory distribution
+                Sales analytics
               </h2>
               <p className="mt-1 text-xs text-slate-500">
-                Stock units by category
+                Revenue trend over the last 7 days
               </p>
             </div>
             <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
               Live data
             </span>
           </div>
-          <div className="mt-8 space-y-4">
+          <div className="mt-8">
             {loading ? (
               <p className="py-16 text-center text-sm text-slate-500">
-                Loading inventory data...
+                Loading sales analytics...
               </p>
-            ) : categoryDistribution.length > 0 ? (
-              categoryDistribution.map(([category, units]) => (
-                <div key={category}>
-                  <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600">
-                      {category}
-                    </span>
-                    <span className="font-semibold text-slate-900">
-                      {units.toLocaleString()} units
-                    </span>
-                  </div>
-                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-green-500"
-                      style={{ width: `${(units / maxCategoryUnits) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))
             ) : (
-              <p className="py-16 text-center text-sm text-slate-500">
-                No inventory data
-              </p>
+              <>
+                <div className="flex h-64 items-end gap-2 sm:gap-4">
+                  {analytics.map((day) => (
+                    <div
+                      key={day.dateLabel}
+                      className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                    >
+                      <div className="group relative flex h-[210px] w-full items-end justify-center rounded-lg bg-slate-50">
+                        <div
+                          className="w-full max-w-12 rounded-t-md bg-green-500 transition-all duration-500 group-hover:bg-green-600"
+                          style={{
+                            height: `${day.revenue > 0 ? Math.max(8, (day.revenue / maxRevenue) * 100) : 2}%`,
+                          }}
+                        />
+                        <div className="pointer-events-none absolute bottom-full mb-2 hidden whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block">
+                          ETB {day.revenue.toLocaleString()} · {day.units} units
+                        </div>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-xs font-bold text-slate-700">
+                          {day.label}
+                        </p>
+                        <p className="mt-0.5 hidden text-[10px] text-slate-400 sm:block">
+                          {day.dateLabel}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                  <span>
+                    {analytics.reduce((sum, day) => sum + day.units, 0)} units
+                    sold
+                  </span>
+                  <span className="font-semibold text-slate-700">
+                    ETB{" "}
+                    {analytics
+                      .reduce((sum, day) => sum + day.revenue, 0)
+                      .toLocaleString()}{" "}
+                    revenue
+                  </span>
+                </div>
+              </>
             )}
           </div>
         </section>
