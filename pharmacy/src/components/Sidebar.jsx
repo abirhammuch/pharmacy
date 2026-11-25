@@ -2,13 +2,11 @@ import {
   BarChart3,
   Boxes,
   LayoutDashboard,
-  LogOut,
   PackagePlus,
   ShoppingCart,
   Users,
 } from "lucide-react";
 import { useContext } from "react";
-import { useNavigate } from "react-router-dom";
 import { AppContext } from "../context/AppContext";
 
 const navigation = [
@@ -21,8 +19,7 @@ const navigation = [
 ];
 
 const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
-  const { auth, logout } = useContext(AppContext);
-  const navigate = useNavigate();
+  const { auth } = useContext(AppContext);
   const visibleNavigation =
     auth.user?.role === "seller"
       ? navigation.filter(({ label }) =>
@@ -31,13 +28,6 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
           ),
         )
       : navigation;
-
-  const handleLogout = () => {
-    const role = auth.user?.role;
-    logout();
-    onClose();
-    navigate(role === "admin" ? "/admin/login" : "/login", { replace: true });
-  };
 
   return (
     <>
@@ -75,17 +65,6 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
             </button>
           ))}
         </nav>
-
-        <div className="border-t border-slate-200 p-3">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-700"
-          >
-            <LogOut size={19} />
-            <span>Logout</span>
-          </button>
-        </div>
       </aside>
     </>
   );

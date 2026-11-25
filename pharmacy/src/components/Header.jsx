@@ -1,11 +1,12 @@
-import { Bell, LogOut, Menu } from "lucide-react";
-import { useContext } from "react";
+import { Bell, ChevronDown, LogOut, Menu } from "lucide-react";
+import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppContext } from "../context/AppContext";
 
 const Header = ({ onMenuClick }) => {
   const { userLogin, auth, logout } = useContext(AppContext);
   const navigate = useNavigate();
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const handleLogout = () => {
     const role = auth.user?.role;
@@ -41,18 +42,49 @@ const Header = ({ onMenuClick }) => {
             <Bell size={20} />
             <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-green-500" />
           </button>
-          <div className="grid h-9 w-9 place-items-center rounded-full bg-green-100 text-sm font-bold text-green-700">
-            {auth.user?.name?.charAt(0)?.toUpperCase() ||
-              (auth.user?.role === "admin" ? "A" : "S")}
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+          <div
+            className="relative"
+            onMouseEnter={() => setProfileOpen(true)}
+            onMouseLeave={() => setProfileOpen(false)}
           >
-            <LogOut size={17} />
-            <span className="hidden sm:inline">Logout</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setProfileOpen((current) => !current)}
+              aria-expanded={profileOpen}
+              className="flex h-10 items-center gap-2 rounded-lg px-1.5 text-slate-700 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-green-500"
+              aria-label="Open profile menu"
+            >
+              <div className="grid h-9 w-9 place-items-center rounded-full bg-green-100 text-sm font-bold text-green-700">
+                {auth.user?.name?.charAt(0)?.toUpperCase() ||
+                  (auth.user?.role === "admin" ? "A" : "S")}
+              </div>
+              <ChevronDown
+                size={16}
+                className={`hidden transition-transform sm:block ${profileOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {profileOpen && (
+              <div className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+                <div className="border-b border-slate-100 px-3 py-2">
+                  <p className="truncate text-sm font-bold text-slate-800">
+                    {auth.user?.name || "Pharmacy Staff"}
+                  </p>
+                  <p className="mt-0.5 text-xs capitalize text-slate-500">
+                    {auth.user?.role || "Staff"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
+                >
+                  <LogOut size={17} />
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             aria-label="Open sidebar"
