@@ -376,11 +376,20 @@ function SellMedicinePage({ onNavigate }) {
       </div>
 
       <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-bold text-slate-900">Recent sales</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Documented medicine sales
-          </p>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Recent sales</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Documented medicine sales
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("Sold Drugs")}
+            className="shrink-0 text-sm font-semibold text-green-600 hover:text-green-700"
+          >
+            View all
+          </button>
         </div>
         {recentSales.length > 0 ? (
           <div className="divide-y divide-slate-100">

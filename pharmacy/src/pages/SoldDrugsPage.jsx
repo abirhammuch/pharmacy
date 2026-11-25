@@ -1,5 +1,12 @@
 import { useContext, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, PackageSearch, Search, ShoppingBag } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  PackageSearch,
+  Search,
+  ShoppingBag,
+} from "lucide-react";
 import { AppContext } from "../context/AppContext";
 
 function SoldDrugsPage() {
@@ -8,6 +15,8 @@ function SoldDrugsPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   useEffect(() => {
     const loadSales = async () => {
@@ -60,6 +69,14 @@ function SoldDrugsPage() {
         );
       });
   }, [sales, search]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, sales]);
+
+  const totalPages = Math.max(1, Math.ceil(soldItems.length / pageSize));
+  const pageStart = (currentPage - 1) * pageSize;
+  const paginatedItems = soldItems.slice(pageStart, pageStart + pageSize);
 
   const totalSold = soldItems.reduce(
     (sum, item) => sum + Number(item.quantity || 0),
@@ -147,7 +164,7 @@ function SoldDrugsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {soldItems.map((item, index) => (
+                {paginatedItems.map((item, index) => (
                   <tr
                     key={`${item.saleId}-${item.medicineId}-${index}`}
                     className="text-sm text-slate-700"
@@ -187,6 +204,39 @@ function SoldDrugsPage() {
               : "No sold drugs recorded yet."}
           </div>
         )}
+
+        <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs text-slate-500">
+            {soldItems.length === 0
+              ? "Showing 0 sold items"
+              : `Showing ${pageStart + 1}-${Math.min(pageStart + pageSize, soldItems.length)} of ${soldItems.length} sold items`}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+              disabled={currentPage === 1 || loading}
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </button>
+            <span className="min-w-20 text-center text-xs font-semibold text-slate-500">
+              Page {Math.min(currentPage, totalPages)} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentPage((page) => Math.min(totalPages, page + 1))
+              }
+              disabled={currentPage >= totalPages || loading}
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
       </section>
     </div>
   );

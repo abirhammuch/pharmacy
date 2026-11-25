@@ -6,7 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Edit3,
   Plus,
+  Trash2,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
@@ -60,6 +62,10 @@ function InventoryPage({ onNavigate }) {
   const [category, setCategory] = useState("All categories");
   const [status, setStatus] = useState("All statuses");
   const [currentPage, setCurrentPage] = useState(1);
+  const [editingDrug, setEditingDrug] = useState(null);
+  const [deletingDrug, setDeletingDrug] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
   const pageSize = 10;
 
   const categories = useMemo(
@@ -89,6 +95,130 @@ function InventoryPage({ onNavigate }) {
   const totalPages = Math.max(1, Math.ceil(filteredDrugs.length / pageSize));
   const pageStart = (currentPage - 1) * pageSize;
   const paginatedDrugs = filteredDrugs.slice(pageStart, pageStart + pageSize);
+
+  const getToken = () => {
+    const tokenKey = auth.user?.role === "admin" ? "admintokn" : "sellertokn";
+    return localStorage.getItem(tokenKey);
+  };
+
+  const exportInventory = () => {
+    const headers = [
+      "Medicine",
+      "Generic Name",
+      "Brand Name",
+      "Category",
+      "Batch",
+      "Quantity",
+      "Unit",
+      "Purchase Price",
+      "Selling Price",
+      "Expiry Date",
+      "Status",
+    ];
+    const rows = filteredDrugs.map((drug) => [
+      drug.name,
+      drug.genericName,
+      drug.brandName,
+      drug.category,
+      drug.batchNumber,
+      drug.quantity,
+      drug.unit,
+      drug.purchasePrice,
+      drug.sellingPrice,
+      drug.expiryDate,
+      drug.status,
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row
+          .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`)
+          .join(","),
+      )
+      .join("\n");
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "inventory.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const updateDrug = async (event) => {
+    event.preventDefault();
+    setActionError("");
+    setActionLoading(true);
+
+    const form = new FormData(event.currentTarget);
+    const payload = {
+      name: String(form.get("name") || "").trim(),
+      genericName: String(form.get("genericName") || "").trim(),
+      brandName: String(form.get("brandName") || "").trim(),
+      category: form.get("category") || editingDrug.category,
+      type: editingDrug.type,
+      manufacturer: editingDrug.manufacturer,
+      unit: editingDrug.unit,
+      strength: String(form.get("strength") || "").trim(),
+      batchNumber: String(form.get("batchNumber") || "").trim(),
+      quantity: Number(form.get("quantity")),
+      purchasePrice: Number(form.get("purchasePrice")),
+      sellingPrice: Number(form.get("sellingPrice")),
+      expiryDate: form.get("expiryDate"),
+      minStock: Number(form.get("minStock")),
+    };
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/medicines/${editingDrug._id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken()}`,
+          },
+          body: JSON.stringify(payload),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.message || "Unable to update medicine.");
+      setDrugs((current) =>
+        current.map((drug) => (drug._id === data._id ? data : drug)),
+      );
+      setEditingDrug(null);
+    } catch (requestError) {
+      setActionError(requestError.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const deleteDrug = async () => {
+    setActionError("");
+    setActionLoading(true);
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/medicines/${deletingDrug._id}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${getToken()}` },
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.message || "Unable to delete medicine.");
+      setDrugs((current) =>
+        current.filter((drug) => drug._id !== deletingDrug._id),
+      );
+      setDeletingDrug(null);
+    } catch (requestError) {
+      setActionError(requestError.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const summary = {
     total: drugs.length,
@@ -178,6 +308,7 @@ function InventoryPage({ onNavigate }) {
             />
             <button
               type="button"
+              onClick={exportInventory}
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
             >
               <Download size={16} />
@@ -198,6 +329,9 @@ function InventoryPage({ onNavigate }) {
                 <th className="px-5 py-3">Selling</th>
                 <th className="px-5 py-3">Expiry date</th>
                 <th className="px-5 py-3">Status</th>
+                {auth.user?.role === "admin" && (
+                  <th className="px-5 py-3 text-right">Actions</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -242,6 +376,34 @@ function InventoryPage({ onNavigate }) {
                       {drug.status}
                     </span>
                   </td>
+                  {auth.user?.role === "admin" && (
+                    <td className="px-5 py-4">
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionError("");
+                            setEditingDrug(drug);
+                          }}
+                          className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-green-50 hover:text-green-700"
+                          aria-label={`Edit ${drug.name}`}
+                        >
+                          <Edit3 size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionError("");
+                            setDeletingDrug(drug);
+                          }}
+                          className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
+                          aria-label={`Delete ${drug.name}`}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -295,6 +457,200 @@ function InventoryPage({ onNavigate }) {
           </div>
         </div>
       </section>
+
+      {editingDrug && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/40 p-4">
+          <form
+            onSubmit={updateDrug}
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6"
+          >
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Edit medicine
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Update inventory details and stock.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDrug(null)}
+                className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Close edit form"
+              >
+                ×
+              </button>
+            </div>
+
+            {actionError && (
+              <div
+                role="alert"
+                className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {actionError}
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ModalField
+                label="Medicine name"
+                name="name"
+                defaultValue={editingDrug.name}
+                required
+              />
+              <ModalField
+                label="Generic name"
+                name="genericName"
+                defaultValue={editingDrug.genericName}
+                required
+              />
+              <ModalField
+                label="Brand name"
+                name="brandName"
+                defaultValue={editingDrug.brandName}
+              />
+              <label className="block text-sm font-medium text-slate-700">
+                Category
+                <select
+                  name="category"
+                  defaultValue={editingDrug.category}
+                  required
+                  className="mt-2 h-11 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 outline-none focus:border-green-500"
+                >
+                  {[
+                    "Pain Relief",
+                    "Antibiotic",
+                    "Vitamin",
+                    "Cough and Cold",
+                    "Cardiovascular",
+                    "Antifungal",
+                    "Antiseptic",
+                  ].map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ModalField
+                label="Strength"
+                name="strength"
+                defaultValue={editingDrug.strength}
+                required
+              />
+              <ModalField
+                label="Batch number"
+                name="batchNumber"
+                defaultValue={editingDrug.batchNumber}
+                required
+              />
+              <ModalField
+                label="Quantity"
+                name="quantity"
+                type="number"
+                min="0"
+                defaultValue={editingDrug.quantity}
+                required
+              />
+              <ModalField
+                label="Minimum stock"
+                name="minStock"
+                type="number"
+                min="0"
+                defaultValue={editingDrug.minStock}
+                required
+              />
+              <ModalField
+                label="Purchase price"
+                name="purchasePrice"
+                type="number"
+                min="0"
+                step="0.01"
+                defaultValue={editingDrug.purchasePrice}
+                required
+              />
+              <ModalField
+                label="Selling price"
+                name="sellingPrice"
+                type="number"
+                min="0"
+                step="0.01"
+                defaultValue={editingDrug.sellingPrice}
+                required
+              />
+              <ModalField
+                label="Expiry date"
+                name="expiryDate"
+                type="date"
+                defaultValue={
+                  editingDrug.expiryDate
+                    ? new Date(editingDrug.expiryDate)
+                        .toISOString()
+                        .slice(0, 10)
+                    : ""
+                }
+                required
+              />
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setEditingDrug(null)}
+                className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionLoading}
+                className="h-10 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60"
+              >
+                {actionLoading ? "Saving..." : "Save changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {deletingDrug && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/40 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+            <h2 className="text-lg font-bold text-slate-900">
+              Delete medicine?
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">
+              {deletingDrug.name} will be permanently removed from inventory.
+            </p>
+            {actionError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              >
+                {actionError}
+              </div>
+            )}
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDeletingDrug(null)}
+                className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={deleteDrug}
+                disabled={actionLoading}
+                className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {actionLoading ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -318,6 +674,21 @@ function SummaryCard({ icon: Icon, label, value, tone }) {
         <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
       </div>
     </div>
+  );
+}
+
+function ModalField({ label, name, type = "text", defaultValue, ...props }) {
+  return (
+    <label className="block text-sm font-medium text-slate-700">
+      {label}
+      <input
+        name={name}
+        type={type}
+        defaultValue={defaultValue ?? ""}
+        {...props}
+        className="mt-2 h-11 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+      />
+    </label>
   );
 }
 
