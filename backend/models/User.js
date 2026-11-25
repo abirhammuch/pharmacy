@@ -28,8 +28,22 @@ const userSchema = new mongoose.Schema(
       default: "seller",
       lowercase: true,
     },
+    adminBootstrap: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
   },
   { timestamps: true },
+);
+
+userSchema.index(
+  { adminBootstrap: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { adminBootstrap: true },
+    name: "unique_initial_admin",
+  },
 );
 
 userSchema.pre("save", async function () {

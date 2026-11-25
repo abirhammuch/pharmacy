@@ -66,6 +66,54 @@ export async function registerUser(req, res, next) {
   }
 }
 
+export async function registerAdminUser(req, res, next) {
+  const email = process.env.ADMIN_EMAIL?.trim();
+  const password = process.env.ADMIN_PASSWORD;
+
+  if (
+    !email ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !password ||
+    password.length < 6
+  ) {
+    return res.status(503).json({
+      message: "Set a valid ADMIN_EMAIL and an ADMIN_PASSWORD of at least 6 characters",
+    });
+  }
+
+  if (!process.env.JWT_SECRET) {
+    return res.status(503).json({ message: "Authentication is not configured" });
+  }
+
+  try {
+    await User.init();
+
+    if (await User.exists({ role: "admin" })) {
+      return res.status(409).json({
+        message: "Admin registration is only available before the first admin is created",
+      });
+    }
+
+    const user = await User.create({
+      name: "Pharmacy Admin",
+      email: email.toLowerCase(),
+      password,
+      role: "admin",
+      adminBootstrap: true,
+    });
+
+    return sendAuthResponse(res, user, 201);
+  } catch (error) {
+    if (error.code === 11000) {
+      const message = error.keyPattern?.adminBootstrap
+        ? "Admin registration has already been completed"
+        : "An account with this email already exists";
+      return res.status(409).json({ message });
+    }
+    return next(error);
+  }
+}
+
 async function authenticateUser(req, res, next, requiredRole) {
   const { email, password } = req.body ?? {};
 
