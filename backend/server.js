@@ -2,6 +2,7 @@ import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
 import mongoose from "mongoose";
+import userRoutes from "./routes/userRoutes.js";
 
 dotenv.config();
 
@@ -14,6 +15,7 @@ app.use(
 );
 
 app.use(express.json());
+app.use("/api/users", userRoutes);
 
 app.get("/", (req, res) => {
   res.json({
