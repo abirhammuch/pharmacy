@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Boxes,
@@ -8,7 +8,7 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import dummyDrugs from "../assets/dummyDrugs";
+import { AppContext } from "../context/AppContext";
 
 const statusStyles = {
   "In Stock": "bg-emerald-50 text-emerald-700 ring-emerald-600/10",
@@ -17,14 +17,43 @@ const statusStyles = {
 };
 
 function InventoryPage({ onNavigate }) {
-  const [drugs] = useState(() => {
-    try {
-      const saved = localStorage.getItem("pharmacy-inventory");
-      return saved ? JSON.parse(saved) : dummyDrugs;
-    } catch {
-      return dummyDrugs;
-    }
-  });
+  const { auth } = useContext(AppContext);
+  const [drugs, setDrugs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadInventory = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const tokenKey =
+          auth.user?.role === "admin" ? "admintokn" : "sellertokn";
+        const token = localStorage.getItem(tokenKey);
+        const response = await fetch("http://localhost:5000/api/medicines", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load inventory.");
+        }
+
+        setDrugs(Array.isArray(data) ? data : []);
+      } catch (requestError) {
+        setError(
+          requestError.message === "Failed to fetch"
+            ? "Cannot reach the server. Make sure the backend is running."
+            : requestError.message,
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadInventory();
+  }, [auth.user?.role]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All categories");
   const [status, setStatus] = useState("All statuses");
@@ -39,9 +68,9 @@ function InventoryPage({ onNavigate }) {
     return drugs.filter((drug) => {
       const matchesSearch =
         !query ||
-        drug.name.toLowerCase().includes(query) ||
-        drug.genericName.toLowerCase().includes(query) ||
-        drug.brandName.toLowerCase().includes(query);
+        (drug.name || "").toLowerCase().includes(query) ||
+        (drug.genericName || "").toLowerCase().includes(query) ||
+        (drug.brandName || "").toLowerCase().includes(query);
       const matchesCategory =
         category === "All categories" || drug.category === category;
       const matchesStatus = status === "All statuses" || drug.status === status;
@@ -60,8 +89,12 @@ function InventoryPage({ onNavigate }) {
     <div className="mx-auto max-w-[1440px]">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-green-600">Pharmacy management</p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">Inventory</h1>
+          <p className="text-sm font-medium text-green-600">
+            Pharmacy management
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+            Inventory
+          </h1>
         </div>
         <button
           type="button"
@@ -74,16 +107,39 @@ function InventoryPage({ onNavigate }) {
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard icon={Boxes} label="Total medicines" value={summary.total} tone="green" />
-        <SummaryCard icon={Boxes} label="Stock units" value={summary.stockUnits.toLocaleString()} tone="blue" />
-        <SummaryCard icon={AlertTriangle} label="Low stock" value={summary.low} tone="amber" />
-        <SummaryCard icon={AlertTriangle} label="Out of stock" value={summary.out} tone="red" />
+        <SummaryCard
+          icon={Boxes}
+          label="Total medicines"
+          value={summary.total}
+          tone="green"
+        />
+        <SummaryCard
+          icon={Boxes}
+          label="Stock units"
+          value={summary.stockUnits.toLocaleString()}
+          tone="blue"
+        />
+        <SummaryCard
+          icon={AlertTriangle}
+          label="Low stock"
+          value={summary.low}
+          tone="amber"
+        />
+        <SummaryCard
+          icon={AlertTriangle}
+          label="Out of stock"
+          value={summary.out}
+          tone="red"
+        />
       </div>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              size={18}
+            />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -93,11 +149,20 @@ function InventoryPage({ onNavigate }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SlidersHorizontal className="mr-1 text-slate-400" size={18} />
-            <FilterSelect value={category} onChange={setCategory} options={categories} />
+            <FilterSelect
+              value={category}
+              onChange={setCategory}
+              options={categories}
+            />
             <FilterSelect
               value={status}
               onChange={setStatus}
-              options={["All statuses", "In Stock", "Low Stock", "Out of Stock"]}
+              options={[
+                "All statuses",
+                "In Stock",
+                "Low Stock",
+                "Out of Stock",
+              ]}
             />
             <button
               type="button"
@@ -125,26 +190,43 @@ function InventoryPage({ onNavigate }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredDrugs.map((drug) => (
-                <tr key={drug.id} className="text-sm text-slate-700 transition hover:bg-slate-50/70">
+                <tr
+                  key={drug._id || drug.id}
+                  className="text-sm text-slate-700 transition hover:bg-slate-50/70"
+                >
                   <td className="px-5 py-4">
-                    <div className="font-semibold text-slate-900">{drug.name}</div>
+                    <div className="font-semibold text-slate-900">
+                      {drug.name}
+                    </div>
                     <div className="mt-0.5 text-xs text-slate-500">
                       {drug.genericName} · {drug.strength}
                     </div>
                   </td>
                   <td className="px-5 py-4">{drug.category}</td>
                   <td className="px-5 py-4">
-                    <span className="font-medium text-slate-600">{drug.batchNumber}</span>
+                    <span className="font-medium text-slate-600">
+                      {drug.batchNumber}
+                    </span>
                   </td>
                   <td className="px-5 py-4">
-                    <span className="font-semibold text-slate-900">{drug.quantity}</span>
-                    <span className="ml-1 text-xs text-slate-500">{drug.unit}</span>
+                    <span className="font-semibold text-slate-900">
+                      {drug.quantity}
+                    </span>
+                    <span className="ml-1 text-xs text-slate-500">
+                      {drug.unit}
+                    </span>
                   </td>
                   <td className="px-5 py-4">ETB {drug.purchasePrice}</td>
                   <td className="px-5 py-4">ETB {drug.sellingPrice}</td>
-                  <td className="px-5 py-4">{drug.expiryDate}</td>
                   <td className="px-5 py-4">
-                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyles[drug.status]}`}>
+                    {drug.expiryDate
+                      ? new Date(drug.expiryDate).toLocaleDateString()
+                      : "-"}
+                  </td>
+                  <td className="px-5 py-4">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyles[drug.status]}`}
+                    >
                       {drug.status}
                     </span>
                   </td>
@@ -152,17 +234,28 @@ function InventoryPage({ onNavigate }) {
               ))}
             </tbody>
           </table>
-          {filteredDrugs.length === 0 && (
+          {loading && (
+            <div className="px-5 py-12 text-center text-sm text-slate-500">
+              Loading inventory...
+            </div>
+          )}
+          {error && !loading && (
+            <div className="px-5 py-12 text-center text-sm text-red-600">
+              {error}
+            </div>
+          )}
+          {!loading && !error && filteredDrugs.length === 0 && (
             <div className="px-5 py-12 text-center text-sm text-slate-500">
               No medicines match your filters.
             </div>
           )}
         </div>
         <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500">
-          <span>Showing {filteredDrugs.length} of {drugs.length} medicines</span>
+          <span>
+            Showing {filteredDrugs.length} of {drugs.length} medicines
+          </span>
         </div>
       </section>
-
     </div>
   );
 }
@@ -176,7 +269,9 @@ function SummaryCard({ icon: Icon, label, value, tone }) {
   };
   return (
     <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className={`grid h-11 w-11 place-items-center rounded-lg ${tones[tone]}`}>
+      <div
+        className={`grid h-11 w-11 place-items-center rounded-lg ${tones[tone]}`}
+      >
         <Icon size={21} />
       </div>
       <div>
@@ -199,7 +294,10 @@ function FilterSelect({ value, onChange, options }) {
           <option key={option}>{option}</option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+        size={15}
+      />
     </div>
   );
 }
