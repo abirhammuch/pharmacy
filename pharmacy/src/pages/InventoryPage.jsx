@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   Boxes,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Plus,
   Search,
@@ -57,6 +59,8 @@ function InventoryPage({ onNavigate }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All categories");
   const [status, setStatus] = useState("All statuses");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   const categories = useMemo(
     () => ["All categories", ...new Set(drugs.map((drug) => drug.category))],
@@ -77,6 +81,14 @@ function InventoryPage({ onNavigate }) {
       return matchesSearch && matchesCategory && matchesStatus;
     });
   }, [drugs, search, category, status]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, category, status]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredDrugs.length / pageSize));
+  const pageStart = (currentPage - 1) * pageSize;
+  const paginatedDrugs = filteredDrugs.slice(pageStart, pageStart + pageSize);
 
   const summary = {
     total: drugs.length,
@@ -189,7 +201,7 @@ function InventoryPage({ onNavigate }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredDrugs.map((drug) => (
+              {paginatedDrugs.map((drug) => (
                 <tr
                   key={drug._id || drug.id}
                   className="text-sm text-slate-700 transition hover:bg-slate-50/70"
@@ -250,10 +262,37 @@ function InventoryPage({ onNavigate }) {
             </div>
           )}
         </div>
-        <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500">
-          <span>
-            Showing {filteredDrugs.length} of {drugs.length} medicines
+        <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs text-slate-500">
+            {filteredDrugs.length === 0
+              ? "Showing 0 medicines"
+              : `Showing ${pageStart + 1}-${Math.min(pageStart + pageSize, filteredDrugs.length)} of ${filteredDrugs.length} medicines`}
           </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+              disabled={currentPage === 1 || loading}
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </button>
+            <span className="min-w-20 text-center text-xs font-semibold text-slate-500">
+              Page {Math.min(currentPage, totalPages)} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentPage((page) => Math.min(totalPages, page + 1))
+              }
+              disabled={currentPage >= totalPages || loading}
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
       </section>
     </div>

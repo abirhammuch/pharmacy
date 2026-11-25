@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { ArrowLeft, Check, PackagePlus, Save } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 
@@ -26,6 +26,7 @@ function AddMedicinePage({ onNavigate }) {
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
 
   const saveMedicine = async (event) => {
     event.preventDefault();
@@ -73,8 +74,9 @@ function AddMedicinePage({ onNavigate }) {
       }
 
       setSaved(true);
-      event.currentTarget.reset();
+      formRef.current?.reset();
       window.dispatchEvent(new CustomEvent("pharmacy:inventory-changed"));
+      window.setTimeout(() => onNavigate("Inventory"), 900);
     } catch (requestError) {
       setSaveError(requestError.message);
     } finally {
@@ -131,7 +133,7 @@ function AddMedicinePage({ onNavigate }) {
         </div>
       )}
 
-      <form onSubmit={saveMedicine}>
+      <form ref={formRef} onSubmit={saveMedicine}>
         <div className="space-y-7">
           <FormSection
             icon={PackagePlus}
