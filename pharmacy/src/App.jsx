@@ -15,6 +15,7 @@ import ReportsPage from "./pages/ReportsPage";
 import SellMedicinePage from "./pages/SellMedicinePage";
 import CustomersPage from "./pages/CustomersPage";
 import AuthPage from "./pages/AuthPage";
+import SoldDrugsPage from "./pages/SoldDrugsPage";
 import { AppContext } from "./context/AppContext";
 
 const routeLabels = {
@@ -25,7 +26,8 @@ const routeLabels = {
   "/add-medicine": "Add Medicine",
   "/reports": "Reports",
   "/sell-medicine": "Sell Medicine",
-  "/customers": "Customers",
+  "/sold-drugs": "Sold Drugs",
+  "/add-seller": "Add Seller",
 };
 
 const routePaths = {
@@ -34,7 +36,8 @@ const routePaths = {
   "Add Medicine": "/add-medicine",
   Reports: "/reports",
   "Sell Medicine": "/sell-medicine",
-  Customers: "/customers",
+  "Sold Drugs": "/sold-drugs",
+  "Add Seller": "/add-seller",
 };
 
 function AppRoutes() {
@@ -102,7 +105,7 @@ function AppRoutes() {
 
   if (
     role === "seller" &&
-    ["/add-medicine", "/customers"].includes(location.pathname)
+    ["/add-medicine", "/add-seller", "/customers"].includes(location.pathname)
   ) {
     return <Navigate to="/seller" replace />;
   }
@@ -146,7 +149,14 @@ function AppRoutes() {
           path="/sell-medicine"
           element={<SellMedicinePage onNavigate={navigateToPage} />}
         />
-        <Route path="/customers" element={<CustomersPage />} />
+        <Route path="/sold-drugs" element={<SoldDrugsPage />} />
+        <Route path="/add-seller" element={<CustomersPage />} />
+        <Route
+          path="/customers"
+          element={
+            <Navigate to={role === "admin" ? "/admin" : "/seller"} replace />
+          }
+        />
         <Route
           path="*"
           element={

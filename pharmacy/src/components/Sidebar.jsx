@@ -3,6 +3,7 @@ import {
   Boxes,
   LayoutDashboard,
   PackagePlus,
+  ReceiptText,
   Settings,
   ShoppingCart,
   Users,
@@ -15,7 +16,8 @@ const navigation = [
   { label: "Inventory", icon: Boxes },
   { label: "Add Medicine", icon: PackagePlus },
   { label: "Sell Medicine", icon: ShoppingCart },
-  { label: "Customers", icon: Users },
+  { label: "Sold Drugs", icon: ReceiptText },
+  { label: "Add Seller", icon: Users },
   { label: "Reports", icon: BarChart3 },
 ];
 
@@ -24,9 +26,13 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
   const visibleNavigation =
     auth.user?.role === "seller"
       ? navigation.filter(({ label }) =>
-          ["Dashboard", "Inventory", "Sell Medicine", "Reports"].includes(
-            label,
-          ),
+          [
+            "Dashboard",
+            "Inventory",
+            "Sell Medicine",
+            "Sold Drugs",
+            "Reports",
+          ].includes(label),
         )
       : navigation;
 

@@ -5,17 +5,17 @@ function getToken(user) {
   const secret = process.env.JWT_SECRET;
   if (!secret) return null;
 
-  return jwt.sign(
-    { sub: user._id.toString(), role: user.role },
-    secret,
-    { expiresIn: "1d" },
-  );
+  return jwt.sign({ sub: user._id.toString(), role: user.role }, secret, {
+    expiresIn: "1d",
+  });
 }
 
 function sendAuthResponse(res, user, status = 200) {
   const token = getToken(user);
   if (!token) {
-    return res.status(503).json({ message: "Authentication is not configured" });
+    return res
+      .status(503)
+      .json({ message: "Authentication is not configured" });
   }
 
   return res.status(status).json({
@@ -41,12 +41,15 @@ export async function registerUser(req, res, next) {
     password.length < 6
   ) {
     return res.status(400).json({
-      message: "Name, a valid email, and a password of at least 6 characters are required",
+      message:
+        "Name, a valid email, and a password of at least 6 characters are required",
     });
   }
 
   if (!process.env.JWT_SECRET) {
-    return res.status(503).json({ message: "Authentication is not configured" });
+    return res
+      .status(503)
+      .json({ message: "Authentication is not configured" });
   }
 
   try {
@@ -60,7 +63,70 @@ export async function registerUser(req, res, next) {
     return sendAuthResponse(res, user, 201);
   } catch (error) {
     if (error.code === 11000) {
-      return res.status(409).json({ message: "An account with this email already exists" });
+      return res
+        .status(409)
+        .json({ message: "An account with this email already exists" });
+    }
+    return next(error);
+  }
+}
+
+export async function getSellers(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+
+  try {
+    const sellers = await User.find({ role: "seller" })
+      .select("name email role createdAt")
+      .sort({ createdAt: -1 });
+    return res.json(sellers);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function createSeller(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+
+  const { name, email, password } = req.body ?? {};
+
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    typeof password !== "string" ||
+    password.length < 6
+  ) {
+    return res.status(400).json({
+      message:
+        "Name, a valid email, and a password of at least 6 characters are required",
+    });
+  }
+
+  try {
+    const seller = await User.create({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+      role: "seller",
+    });
+
+    return res.status(201).json({
+      id: seller._id,
+      name: seller.name,
+      email: seller.email,
+      role: seller.role,
+      createdAt: seller.createdAt,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res
+        .status(409)
+        .json({ message: "An account with this email already exists" });
     }
     return next(error);
   }
@@ -77,12 +143,15 @@ export async function registerAdminUser(req, res, next) {
     password.length < 6
   ) {
     return res.status(503).json({
-      message: "Set a valid ADMIN_EMAIL and an ADMIN_PASSWORD of at least 6 characters",
+      message:
+        "Set a valid ADMIN_EMAIL and an ADMIN_PASSWORD of at least 6 characters",
     });
   }
 
   if (!process.env.JWT_SECRET) {
-    return res.status(503).json({ message: "Authentication is not configured" });
+    return res
+      .status(503)
+      .json({ message: "Authentication is not configured" });
   }
 
   try {
@@ -90,7 +159,8 @@ export async function registerAdminUser(req, res, next) {
 
     if (await User.exists({ role: "admin" })) {
       return res.status(409).json({
-        message: "Admin registration is only available before the first admin is created",
+        message:
+          "Admin registration is only available before the first admin is created",
       });
     }
 
@@ -127,13 +197,15 @@ async function authenticateUser(req, res, next, requiredRole) {
   }
 
   if (!process.env.JWT_SECRET) {
-    return res.status(503).json({ message: "Authentication is not configured" });
+    return res
+      .status(503)
+      .json({ message: "Authentication is not configured" });
   }
 
   try {
-    const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
-      "+password",
-    );
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select("+password");
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ message: "Invalid email or password" });
     }

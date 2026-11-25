@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CalendarDays,
@@ -9,7 +9,7 @@ import {
   CircleDollarSign,
   ShoppingCart,
 } from "lucide-react";
-import dummyDrugs from "../assets/dummyDrugs";
+import { AppContext } from "../context/AppContext";
 
 const statusStyles = {
   "In Stock": "bg-emerald-50 text-emerald-700",
@@ -19,25 +19,58 @@ const statusStyles = {
 const reportDate = new Date();
 
 function ReportsPage() {
+  const { auth } = useContext(AppContext);
   const [period, setPeriod] = useState("This month");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const drugs = useMemo(() => {
-    try {
-      const saved = localStorage.getItem("pharmacy-inventory");
-      return saved ? JSON.parse(saved) : dummyDrugs;
-    } catch {
-      return dummyDrugs;
-    }
-  }, []);
-  const sales = useMemo(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("pharmacy-sales") || "[]");
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  }, []);
+  const [drugs, setDrugs] = useState([]);
+  const [sales, setSales] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadReportData = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const tokenKey =
+          auth.user?.role === "admin" ? "admintokn" : "sellertokn";
+        const token = localStorage.getItem(tokenKey);
+        const headers = { Authorization: `Bearer ${token}` };
+        const [medicineResponse, salesResponse] = await Promise.all([
+          fetch("http://localhost:5000/api/medicines", { headers }),
+          fetch("http://localhost:5000/api/sales", { headers }),
+        ]);
+        const [medicineData, salesData] = await Promise.all([
+          medicineResponse.json(),
+          salesResponse.json(),
+        ]);
+
+        if (!medicineResponse.ok) {
+          throw new Error(
+            medicineData.message || "Unable to load inventory report.",
+          );
+        }
+        if (!salesResponse.ok) {
+          throw new Error(salesData.message || "Unable to load sales report.");
+        }
+
+        setDrugs(Array.isArray(medicineData) ? medicineData : []);
+        setSales(Array.isArray(salesData) ? salesData : []);
+      } catch (requestError) {
+        setError(
+          requestError.message === "Failed to fetch"
+            ? "Cannot reach the server. Make sure the backend is running."
+            : requestError.message,
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadReportData();
+  }, [auth.user?.role]);
 
   const filteredSales = useMemo(() => {
     return sales.filter((sale) => {
@@ -48,13 +81,20 @@ function ReportsPage() {
       }
       if (period === "Custom range") {
         const saleDay = saleDate.toISOString().slice(0, 10);
-        return (!startDate || saleDay >= startDate) && (!endDate || saleDay <= endDate);
+        return (
+          (!startDate || saleDay >= startDate) &&
+          (!endDate || saleDay <= endDate)
+        );
       }
-      if (period === "This year") return saleDate.getFullYear() === reportDate.getFullYear();
+      if (period === "This year")
+        return saleDate.getFullYear() === reportDate.getFullYear();
       if (period === "Last month") {
-        const previousMonth = reportDate.getMonth() === 0 ? 11 : reportDate.getMonth() - 1;
+        const previousMonth =
+          reportDate.getMonth() === 0 ? 11 : reportDate.getMonth() - 1;
         const previousMonthYear =
-          reportDate.getMonth() === 0 ? reportDate.getFullYear() - 1 : reportDate.getFullYear();
+          reportDate.getMonth() === 0
+            ? reportDate.getFullYear() - 1
+            : reportDate.getFullYear();
         return (
           saleDate.getFullYear() === previousMonthYear &&
           saleDate.getMonth() === previousMonth
@@ -68,18 +108,31 @@ function ReportsPage() {
   }, [sales, period, startDate, endDate]);
 
   const soldUnits = filteredSales.reduce(
-    (sum, sale) => sum + (sale.items || []).reduce((itemSum, item) => itemSum + Number(item.quantity || 0), 0),
+    (sum, sale) =>
+      sum +
+      (sale.items || []).reduce(
+        (itemSum, item) => itemSum + Number(item.quantity || 0),
+        0,
+      ),
     0,
   );
-  const salesRevenue = filteredSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  const salesRevenue = filteredSales.reduce(
+    (sum, sale) => sum + Number(sale.total || 0),
+    0,
+  );
 
-  const stockUnits = drugs.reduce((sum, drug) => sum + Number(drug.quantity || 0), 0);
+  const stockUnits = drugs.reduce(
+    (sum, drug) => sum + Number(drug.quantity || 0),
+    0,
+  );
   const purchaseValue = drugs.reduce(
-    (sum, drug) => sum + Number(drug.quantity || 0) * Number(drug.purchasePrice || 0),
+    (sum, drug) =>
+      sum + Number(drug.quantity || 0) * Number(drug.purchasePrice || 0),
     0,
   );
   const sellingValue = drugs.reduce(
-    (sum, drug) => sum + Number(drug.quantity || 0) * Number(drug.sellingPrice || 0),
+    (sum, drug) =>
+      sum + Number(drug.quantity || 0) * Number(drug.sellingPrice || 0),
     0,
   );
   const lowStock = drugs.filter((drug) => drug.status === "Low Stock");
@@ -88,11 +141,15 @@ function ReportsPage() {
   const categoryTotals = useMemo(() => {
     const totals = {};
     drugs.forEach((drug) => {
-      totals[drug.category] = (totals[drug.category] || 0) + Number(drug.quantity || 0);
+      totals[drug.category] =
+        (totals[drug.category] || 0) + Number(drug.quantity || 0);
     });
     return Object.entries(totals).sort((a, b) => b[1] - a[1]);
   }, [drugs]);
-  const maxCategoryUnits = Math.max(...categoryTotals.map(([, units]) => units), 1);
+  const maxCategoryUnits = Math.max(
+    ...categoryTotals.map(([, units]) => units),
+    1,
+  );
 
   const exportCsv = () => {
     const headers = [
@@ -118,9 +175,15 @@ function ReportsPage() {
       drug.status,
     ]);
     const csv = [headers, ...rows]
-      .map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(","))
+      .map((row) =>
+        row
+          .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`)
+          .join(","),
+      )
       .join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+    );
     const link = document.createElement("a");
     link.href = url;
     link.download = "inventory-report.csv";
@@ -129,10 +192,19 @@ function ReportsPage() {
   };
 
   const exportSalesCsv = () => {
-    const headers = ["Sale ID", "Date", "Customer", "Payment Method", "Medicine", "Quantity", "Unit Price", "Subtotal"];
+    const headers = [
+      "Sale ID",
+      "Date",
+      "Customer",
+      "Payment Method",
+      "Medicine",
+      "Quantity",
+      "Unit Price",
+      "Subtotal",
+    ];
     const rows = filteredSales.flatMap((sale) =>
       (sale.items || []).map((item) => [
-        sale.id,
+        sale.saleId,
         sale.date,
         sale.customer,
         sale.paymentMethod,
@@ -143,9 +215,15 @@ function ReportsPage() {
       ]),
     );
     const csv = [headers, ...rows]
-      .map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(","))
+      .map((row) =>
+        row
+          .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`)
+          .join(","),
+      )
       .join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+    );
     const link = document.createElement("a");
     link.href = url;
     link.download = "sold-medicines-report.csv";
@@ -157,9 +235,15 @@ function ReportsPage() {
     <div className="mx-auto max-w-[1440px]">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-green-600">Analysis and records</p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">Reports</h1>
-          <p className="mt-1 text-sm text-slate-500">View and export your pharmacy performance.</p>
+          <p className="text-sm font-medium text-green-600">
+            Analysis and records
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+            Reports
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            View and export your pharmacy performance.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <select
@@ -216,6 +300,15 @@ function ReportsPage() {
         </div>
       </div>
 
+      {error && (
+        <div
+          role="alert"
+          className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <ReportMetric
           icon={Boxes}
@@ -265,8 +358,12 @@ function ReportsPage() {
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Stock by category</h2>
-              <p className="mt-1 text-xs text-slate-500">{period} inventory distribution</p>
+              <h2 className="text-base font-bold text-slate-900">
+                Stock by category
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {period} inventory distribution
+              </p>
             </div>
             <TrendingUp size={20} className="text-green-600" />
           </div>
@@ -289,17 +386,29 @@ function ReportsPage() {
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="text-base font-bold text-slate-900">Inventory health</h2>
+          <h2 className="text-base font-bold text-slate-900">
+            Inventory health
+          </h2>
           <p className="mt-1 text-xs text-slate-500">Current stock status</p>
           <div className="mt-6 space-y-3">
             {[
-              ["In Stock", drugs.filter((drug) => drug.status === "In Stock").length],
+              [
+                "In Stock",
+                drugs.filter((drug) => drug.status === "In Stock").length,
+              ],
               ["Low Stock", lowStock.length],
               ["Out of Stock", outOfStock.length],
             ].map(([label, count]) => (
-              <div key={label} className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
-                <span className="text-sm font-medium text-slate-700">{label}</span>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusStyles[label]}`}>
+              <div
+                key={label}
+                className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3"
+              >
+                <span className="text-sm font-medium text-slate-700">
+                  {label}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusStyles[label]}`}
+                >
                   {count}
                 </span>
               </div>
@@ -311,7 +420,9 @@ function ReportsPage() {
       <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Sold medicines</h2>
+            <h2 className="text-base font-bold text-slate-900">
+              Sold medicines
+            </h2>
             <p className="mt-1 text-xs text-slate-500">
               {period === "Custom range"
                 ? `Recorded sales${startDate || endDate ? ` from ${startDate || "any date"} to ${endDate || "any date"}` : " for all dates"}`
@@ -327,7 +438,11 @@ function ReportsPage() {
             Export sales
           </button>
         </div>
-        {filteredSales.length > 0 ? (
+        {loading ? (
+          <div className="px-5 py-12 text-center text-sm text-slate-500">
+            Loading sales report...
+          </div>
+        ) : filteredSales.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left">
               <thead>
@@ -344,14 +459,25 @@ function ReportsPage() {
               <tbody className="divide-y divide-slate-100">
                 {filteredSales.flatMap((sale) =>
                   (sale.items || []).map((item, index) => (
-                    <tr key={`${sale.id}-${item.id}-${index}`} className="text-sm text-slate-700">
-                      <td className="px-5 py-4 font-semibold text-slate-900">{sale.id}</td>
-                      <td className="px-5 py-4">{new Date(sale.date).toLocaleString()}</td>
-                      <td className="px-5 py-4">{sale.customer || "Walk-in customer"}</td>
+                    <tr
+                      key={`${sale._id || sale.saleId}-${item.medicineId || item.name}-${index}`}
+                      className="text-sm text-slate-700"
+                    >
+                      <td className="px-5 py-4 font-semibold text-slate-900">
+                        {sale.saleId}
+                      </td>
+                      <td className="px-5 py-4">
+                        {new Date(sale.date).toLocaleString()}
+                      </td>
+                      <td className="px-5 py-4">
+                        {sale.customer || "Walk-in customer"}
+                      </td>
                       <td className="px-5 py-4 font-medium">{item.name}</td>
                       <td className="px-5 py-4">{item.quantity}</td>
                       <td className="px-5 py-4">{sale.paymentMethod}</td>
-                      <td className="px-5 py-4">ETB {Number(item.subtotal || 0).toLocaleString()}</td>
+                      <td className="px-5 py-4">
+                        ETB {Number(item.subtotal || 0).toLocaleString()}
+                      </td>
                     </tr>
                   )),
                 )}
@@ -361,12 +487,15 @@ function ReportsPage() {
         ) : (
           <div className="px-5 py-12 text-center">
             <ShoppingCart className="mx-auto text-slate-300" size={28} />
-            <p className="mt-3 text-sm font-medium text-slate-700">No sold medicines for this period</p>
-            <p className="mt-1 text-xs text-slate-500">Completed sales will be listed here.</p>
+            <p className="mt-3 text-sm font-medium text-slate-700">
+              No sold medicines for this period
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Completed sales will be listed here.
+            </p>
           </div>
         )}
       </section>
-
     </div>
   );
 }
@@ -386,7 +515,9 @@ function ReportMetric({ icon: Icon, label, value, note, tone }) {
           <p className="text-sm font-medium text-slate-500">{label}</p>
           <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
         </div>
-        <div className={`grid h-10 w-10 place-items-center rounded-lg ${tones[tone]}`}>
+        <div
+          className={`grid h-10 w-10 place-items-center rounded-lg ${tones[tone]}`}
+        >
           <Icon size={20} />
         </div>
       </div>

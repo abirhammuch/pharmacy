@@ -4,6 +4,7 @@ import cors from "cors";
 import mongoose from "mongoose";
 import userRoutes from "./routes/userRoutes.js";
 import medicineRoutes from "./routes/medicineRoutes.js";
+import saleRoutes from "./routes/saleRoutes.js";
 
 dotenv.config();
 
@@ -18,13 +19,13 @@ app.use(
 app.use(express.json());
 app.use("/api/users", userRoutes);
 app.use("/api/medicines", medicineRoutes);
+app.use("/api/sales", saleRoutes);
 
 app.get("/", (req, res) => {
   res.json({
     message: "Pharmacy Management API is running!",
   });
 });
-
 
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/pharmacy";

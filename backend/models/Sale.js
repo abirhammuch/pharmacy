@@ -49,6 +49,11 @@ const saleSchema = new mongoose.Schema(
       required: true,
       default: Date.now,
     },
+    soldBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: false,
+    },
     customer: {
       type: String,
       trim: true,

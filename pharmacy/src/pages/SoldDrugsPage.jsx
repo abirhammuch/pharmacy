@@ -1,0 +1,209 @@
+import { useContext, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, PackageSearch, Search, ShoppingBag } from "lucide-react";
+import { AppContext } from "../context/AppContext";
+
+function SoldDrugsPage() {
+  const { auth } = useContext(AppContext);
+  const [sales, setSales] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadSales = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const tokenKey =
+          auth.user?.role === "admin" ? "admintokn" : "sellertokn";
+        const token = localStorage.getItem(tokenKey);
+        const response = await fetch("http://localhost:5000/api/sales", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load sold drugs.");
+        }
+
+        setSales(Array.isArray(data) ? data : []);
+      } catch (requestError) {
+        setError(requestError.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadSales();
+  }, [auth.user?.role]);
+
+  const soldItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return sales
+      .flatMap((sale) =>
+        (sale.items || []).map((item) => ({
+          ...item,
+          saleId: sale.saleId,
+          date: sale.date,
+          paymentMethod: sale.paymentMethod,
+          soldBy: sale.soldBy?.name || "Unknown seller",
+        })),
+      )
+      .filter((item) => {
+        if (!query) return true;
+        return [item.name, item.saleId, item.soldBy].some((value) =>
+          String(value || "")
+            .toLowerCase()
+            .includes(query),
+        );
+      });
+  }, [sales, search]);
+
+  const totalSold = soldItems.reduce(
+    (sum, item) => sum + Number(item.quantity || 0),
+    0,
+  );
+  const totalRevenue = soldItems.reduce(
+    (sum, item) => sum + Number(item.subtotal || 0),
+    0,
+  );
+
+  return (
+    <div className="mx-auto max-w-[1440px]">
+      <div className="mb-6">
+        <p className="text-sm font-medium text-green-600">Sales records</p>
+        <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+          Sold Drugs
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          View medicines sold and their sale details.
+        </p>
+      </div>
+
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        <SummaryCard
+          icon={PackageSearch}
+          label="Sold items"
+          value={totalSold.toLocaleString()}
+        />
+        <SummaryCard
+          icon={ShoppingBag}
+          label="Recorded sales"
+          value={sales.length.toLocaleString()}
+        />
+        <SummaryCard
+          icon={CheckCircle2}
+          label="Revenue"
+          value={`ETB ${totalRevenue.toLocaleString()}`}
+        />
+      </div>
+
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-bold text-slate-900">Sold medicines</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Individual medicines recorded in completed sales
+            </p>
+          </div>
+          <div className="relative w-full sm:max-w-xs">
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              size={17}
+            />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search sold drugs..."
+              className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="px-5 py-14 text-center text-sm text-slate-500">
+            Loading sold drugs...
+          </div>
+        ) : error ? (
+          <div
+            role="alert"
+            className="px-5 py-14 text-center text-sm text-red-600"
+          >
+            {error}
+          </div>
+        ) : soldItems.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th className="px-5 py-3">Medicine</th>
+                  <th className="px-5 py-3">Quantity</th>
+                  <th className="px-5 py-3">Unit price</th>
+                  <th className="px-5 py-3">Subtotal</th>
+                  <th className="px-5 py-3">Sold by</th>
+                  <th className="px-5 py-3">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {soldItems.map((item, index) => (
+                  <tr
+                    key={`${item.saleId}-${item.medicineId}-${index}`}
+                    className="text-sm text-slate-700"
+                  >
+                    <td className="px-5 py-4">
+                      <p className="font-semibold text-slate-900">
+                        {item.name}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {item.saleId}
+                      </p>
+                    </td>
+                    <td className="px-5 py-4 font-medium">{item.quantity}</td>
+                    <td className="px-5 py-4">
+                      ETB {Number(item.price).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-4 font-semibold text-slate-900">
+                      ETB {Number(item.subtotal).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
+                        {item.soldBy}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      {item.date ? new Date(item.date).toLocaleString() : "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="px-5 py-14 text-center text-sm text-slate-500">
+            {search
+              ? "No sold drugs match your search."
+              : "No sold drugs recorded yet."}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function SummaryCard({ icon: Icon, label, value }) {
+  return (
+    <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="grid h-10 w-10 place-items-center rounded-lg bg-green-50 text-green-600">
+        <Icon size={20} />
+      </div>
+      <div>
+        <p className="text-sm text-slate-500">{label}</p>
+        <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+export default SoldDrugsPage;
