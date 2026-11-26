@@ -8,7 +8,6 @@ import {
   Search,
   ShoppingCart,
   Trash2,
-  UserRound,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 
@@ -20,8 +19,8 @@ function SellMedicinePage({ onNavigate }) {
   const [processing, setProcessing] = useState(false);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState([]);
-  const [customer, setCustomer] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [amountReceived, setAmountReceived] = useState("");
   const [success, setSuccess] = useState("");
   const [recentSales, setRecentSales] = useState([]);
 
@@ -77,9 +76,20 @@ function SellMedicinePage({ onNavigate }) {
   }, [drugs, search]);
 
   const total = cart.reduce(
-    (sum, item) => sum + Number(item.sellingPrice) * item.quantity,
+    (sum, item) => sum + Number(item.salePrice || 0) * item.quantity,
     0,
   );
+  const hasInvalidSalePrice = cart.some(
+    (item) =>
+      item.salePrice === "" ||
+      !Number.isFinite(Number(item.salePrice)) ||
+      Number(item.salePrice) < 0,
+  );
+  const numericAmountReceived = Number(amountReceived);
+  const hasInvalidPaymentAmount =
+    amountReceived === "" ||
+    !Number.isFinite(numericAmountReceived) ||
+    numericAmountReceived < total;
 
   const addToCart = (drug) => {
     setSuccess("");
@@ -95,8 +105,24 @@ function SellMedicinePage({ onNavigate }) {
             : item,
         );
       }
-      return [...current, { ...drug, id: drug._id || drug.id, quantity: 1 }];
+      return [
+        ...current,
+        {
+          ...drug,
+          id: drug._id || drug.id,
+          quantity: 1,
+          salePrice: Number(drug.sellingPrice),
+        },
+      ];
     });
+  };
+
+  const updateSalePrice = (drugId, salePrice) => {
+    setCart((current) =>
+      current.map((item) =>
+        item.id === drugId ? { ...item, salePrice } : item,
+      ),
+    );
   };
 
   const changeQuantity = (drugId, amount) => {
@@ -119,6 +145,14 @@ function SellMedicinePage({ onNavigate }) {
 
   const completeSale = async () => {
     if (cart.length === 0) return;
+    if (hasInvalidSalePrice) {
+      setSaleError("Enter a valid unit price for each medicine.");
+      return;
+    }
+    if (hasInvalidPaymentAmount) {
+      setSaleError("Amount paid must cover the sale total.");
+      return;
+    }
 
     setSaleError("");
     setProcessing(true);
@@ -133,11 +167,12 @@ function SellMedicinePage({ onNavigate }) {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          customer,
           paymentMethod,
+          amountReceived: numericAmountReceived,
           items: cart.map((item) => ({
             medicineId: item.id,
             quantity: item.quantity,
+            unitPrice: Number(item.salePrice),
           })),
         }),
       });
@@ -158,7 +193,7 @@ function SellMedicinePage({ onNavigate }) {
 
       setRecentSales((current) => [sale, ...current]);
       setCart([]);
-      setCustomer("");
+      setAmountReceived("");
       setSuccess(`${sale.saleId} recorded successfully`);
     } catch (requestError) {
       setSaleError(requestError.message);
@@ -277,9 +312,21 @@ function SellMedicinePage({ onNavigate }) {
                     <p className="truncate text-sm font-semibold text-slate-900">
                       {item.name}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      ETB {item.sellingPrice} each
-                    </p>
+                    <label className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                      Unit price
+                      <span>ETB</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.salePrice}
+                        onChange={(event) =>
+                          updateSalePrice(item.id, event.target.value)
+                        }
+                        aria-label={`Sale price per unit for ${item.name}`}
+                        className="h-8 w-24 rounded-md border border-slate-200 px-2 text-sm font-medium text-slate-800 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+                      />
+                    </label>
                   </div>
                   <div className="flex items-center rounded-lg border border-slate-200">
                     <button
@@ -321,21 +368,6 @@ function SellMedicinePage({ onNavigate }) {
 
           <div className="space-y-4 border-t border-slate-200 p-5">
             <label className="block text-sm font-medium text-slate-700">
-              Customer (optional)
-              <div className="relative mt-2">
-                <UserRound
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  size={16}
-                />
-                <input
-                  value={customer}
-                  onChange={(event) => setCustomer(event.target.value)}
-                  placeholder="Customer name"
-                  className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm font-normal outline-none focus:border-green-500"
-                />
-              </div>
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
               Payment method
               <select
                 value={paymentMethod}
@@ -347,16 +379,44 @@ function SellMedicinePage({ onNavigate }) {
                 <option>Mobile Money</option>
               </select>
             </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Amount paid (ETB)
+              <input
+                type="number"
+                min={total}
+                step="0.01"
+                value={amountReceived}
+                onChange={(event) => setAmountReceived(event.target.value)}
+                aria-label="Amount paid in ETB"
+                className="mt-2 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-green-500"
+              />
+            </label>
             <div className="flex items-center justify-between border-t border-slate-100 pt-4">
               <span className="text-sm font-medium text-slate-600">Total</span>
               <span className="text-xl font-bold text-slate-900">
                 ETB {total.toLocaleString()}
               </span>
             </div>
+            {amountReceived !== "" &&
+              Number.isFinite(numericAmountReceived) &&
+              numericAmountReceived >= total && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium text-slate-600">Change</span>
+                  <span className="font-semibold text-slate-900">
+                    ETB {(numericAmountReceived - total).toLocaleString()}
+                  </span>
+                </div>
+              )}
             <button
               type="button"
               onClick={completeSale}
-              disabled={cart.length === 0 || processing || loading}
+              disabled={
+                cart.length === 0 ||
+                hasInvalidSalePrice ||
+                hasInvalidPaymentAmount ||
+                processing ||
+                loading
+              }
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-600 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               <ReceiptText size={18} />
@@ -408,7 +468,6 @@ function SellMedicinePage({ onNavigate }) {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
-                    {sale.customer} ·{" "}
                     {sale.items
                       .map((item) => `${item.name} × ${item.quantity}`)
                       .join(", ")}
@@ -417,6 +476,10 @@ function SellMedicinePage({ onNavigate }) {
                 <div className="text-left sm:text-right">
                   <p className="font-bold text-slate-900">
                     ETB {Number(sale.total).toLocaleString()}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Paid ETB{" "}
+                    {Number(sale.amountReceived ?? sale.total).toLocaleString()}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     {new Date(sale.date).toLocaleString()}

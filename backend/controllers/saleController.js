@@ -21,7 +21,8 @@ export async function getSales(req, res, next) {
 }
 
 export async function createSale(req, res, next) {
-  const { customer, paymentMethod, items } = req.body ?? {};
+  const body = req.body ?? {};
+  const { customer, paymentMethod, items } = body;
 
   if (!Array.isArray(items) || items.length === 0) {
     return res
@@ -56,12 +57,43 @@ export async function createSale(req, res, next) {
         });
       }
 
-      validatedItems.push({ medicine, quantity });
+      const unitPrice =
+        item.unitPrice === undefined
+          ? Number(medicine.sellingPrice)
+          : Number(item.unitPrice);
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+        return res.status(400).json({ message: "Invalid sale unit price" });
+      }
+
+      validatedItems.push({ medicine, quantity, unitPrice });
+    }
+
+    const total = validatedItems.reduce(
+      (sum, { quantity, unitPrice }) => sum + quantity * unitPrice,
+      0,
+    );
+    if (!Number.isFinite(total)) {
+      return res.status(400).json({ message: "Invalid sale total" });
+    }
+
+    const amountReceived =
+      body.amountReceived === undefined
+        ? total
+        : Number(body.amountReceived);
+    if (
+      body.amountReceived === null ||
+      body.amountReceived === "" ||
+      !Number.isFinite(amountReceived) ||
+      amountReceived < total
+    ) {
+      return res
+        .status(400)
+        .json({ message: "Amount paid must cover the sale total" });
     }
 
     const saleItems = [];
 
-    for (const { medicine, quantity } of validatedItems) {
+    for (const { medicine, quantity, unitPrice } of validatedItems) {
       medicine.quantity -= quantity;
       medicine.status =
         medicine.quantity === 0
@@ -71,18 +103,16 @@ export async function createSale(req, res, next) {
             : "In Stock";
       await medicine.save();
 
-      const price = Number(medicine.sellingPrice);
       saleItems.push({
         medicine: medicine._id,
         medicineId: medicine._id.toString(),
         name: medicine.name,
         quantity,
-        price,
-        subtotal: quantity * price,
+        price: unitPrice,
+        subtotal: quantity * unitPrice,
       });
     }
 
-    const total = saleItems.reduce((sum, item) => sum + item.subtotal, 0);
     const sale = await Sale.create({
       saleId: `SL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       soldBy: req.auth?.sub,
@@ -91,6 +121,7 @@ export async function createSale(req, res, next) {
           ? customer.trim()
           : "Walk-in customer",
       paymentMethod,
+      amountReceived,
       items: saleItems,
       total,
     });

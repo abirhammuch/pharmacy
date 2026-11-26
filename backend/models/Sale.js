@@ -65,6 +65,11 @@ const saleSchema = new mongoose.Schema(
       enum: ["Cash", "Card", "Mobile Money"],
       trim: true,
     },
+    amountReceived: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
     items: {
       type: [saleItemSchema],
       required: true,
