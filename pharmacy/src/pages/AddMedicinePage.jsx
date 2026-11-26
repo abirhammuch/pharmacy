@@ -32,6 +32,41 @@ const medicineTypes = [
   "Drops",
 ];
 
+const purchasePaymentTypes = [
+  "Cash",
+  "Credit",
+  "Bank Transfer",
+  "Mobile Money",
+  "Card",
+];
+
+function matchesPurchaseDate(recordedAt, filter, startDate, endDate) {
+  if (filter === "All time") return true;
+
+  const date = new Date(recordedAt);
+  if (Number.isNaN(date.getTime())) return false;
+
+  if (filter === "Custom range") {
+    const start = startDate ? new Date(`${startDate}T00:00:00`) : null;
+    const end = endDate ? new Date(`${endDate}T23:59:59.999`) : null;
+    return (!start || date >= start) && (!end || date <= end);
+  }
+
+  const now = new Date();
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+
+  if (filter === "This week") {
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  } else if (filter === "This month") {
+    start.setDate(1);
+  } else if (filter === "This year") {
+    start.setMonth(0, 1);
+  }
+
+  return date >= start && date <= now;
+}
+
 function AddMedicinePage() {
   const { auth } = useContext(AppContext);
   const [saved, setSaved] = useState(false);
@@ -44,6 +79,7 @@ function AddMedicinePage() {
   const [purchaseSearch, setPurchaseSearch] = useState("");
   const [purchaseCategory, setPurchaseCategory] = useState("All categories");
   const [purchaseStatus, setPurchaseStatus] = useState("All statuses");
+  const [purchaseDateFilter, setPurchaseDateFilter] = useState("All time");
   const [purchaseStartDate, setPurchaseStartDate] = useState("");
   const [purchaseEndDate, setPurchaseEndDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -95,6 +131,7 @@ function AddMedicinePage() {
       manufacturer: String(form.get("manufacturer") || "").trim(),
       batchNumber: String(form.get("batchNumber") || "").trim(),
       purchasePrice: Number(form.get("purchasePrice")),
+      purchasePaymentType: form.get("purchasePaymentType"),
       sellingPrice: Number(form.get("sellingPrice")),
       quantity,
       unit: form.get("unit"),
@@ -131,6 +168,7 @@ function AddMedicinePage() {
       setPurchaseSearch("");
       setPurchaseCategory("All categories");
       setPurchaseStatus("All statuses");
+      setPurchaseDateFilter("All time");
       setPurchaseStartDate("");
       setPurchaseEndDate("");
       setCurrentPage(1);
@@ -154,21 +192,17 @@ function AddMedicinePage() {
       medicine.category === purchaseCategory;
     const matchesStatus =
       purchaseStatus === "All statuses" || medicine.status === purchaseStatus;
-    const recordedDate = medicine.createdAt ? new Date(medicine.createdAt) : null;
-    const matchesStartDate =
-      !purchaseStartDate ||
-      (recordedDate &&
-        recordedDate >= new Date(`${purchaseStartDate}T00:00:00`));
-    const matchesEndDate =
-      !purchaseEndDate ||
-      (recordedDate &&
-        recordedDate <= new Date(`${purchaseEndDate}T23:59:59.999`));
+    const matchesDate = matchesPurchaseDate(
+      medicine.createdAt,
+      purchaseDateFilter,
+      purchaseStartDate,
+      purchaseEndDate,
+    );
     return (
       matchesSearch &&
       matchesCategory &&
       matchesStatus &&
-      matchesStartDate &&
-      matchesEndDate
+      matchesDate
     );
   });
   const purchaseCategories = [
@@ -193,6 +227,7 @@ function AddMedicinePage() {
       "Batch",
       "Supplier",
       "Recorded Date",
+      "Payment Type",
       "Quantity",
       "Unit",
       "Purchase Price",
@@ -210,6 +245,7 @@ function AddMedicinePage() {
       medicine.createdAt
         ? new Date(medicine.createdAt).toLocaleDateString()
         : "",
+      medicine.purchasePaymentType,
       medicine.quantity,
       medicine.unit,
       medicine.purchasePrice,
@@ -237,7 +273,7 @@ function AddMedicinePage() {
   };
 
   return (
-    <div className="mx-auto mb-8 max-w-[1120px] px-1 sm:px-2">
+    <div className="mx-auto mb-8 max-w-[1440px] px-1 sm:px-2">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           {showPurchaseForm && (
@@ -348,34 +384,54 @@ function AddMedicinePage() {
                   <option>Low Stock</option>
                   <option>Out of Stock</option>
                 </select>
-                <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
-                  From
-                  <input
-                    type="date"
-                    aria-label="Purchase start date"
-                    value={purchaseStartDate}
-                    max={purchaseEndDate || undefined}
-                    onChange={(event) => {
-                      setPurchaseStartDate(event.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="min-w-0 bg-transparent text-sm text-slate-700 outline-none"
-                  />
-                </label>
-                <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
-                  To
-                  <input
-                    type="date"
-                    aria-label="Purchase end date"
-                    value={purchaseEndDate}
-                    min={purchaseStartDate || undefined}
-                    onChange={(event) => {
-                      setPurchaseEndDate(event.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="min-w-0 bg-transparent text-sm text-slate-700 outline-none"
-                  />
-                </label>
+                <select
+                  aria-label="Filter purchases by recorded date"
+                  value={purchaseDateFilter}
+                  onChange={(event) => {
+                    setPurchaseDateFilter(event.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-green-500"
+                >
+                  <option>All time</option>
+                  <option>Today</option>
+                  <option>This week</option>
+                  <option>This month</option>
+                  <option>This year</option>
+                  <option>Custom range</option>
+                </select>
+                {purchaseDateFilter === "Custom range" && (
+                  <>
+                    <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+                      From
+                      <input
+                        type="date"
+                        aria-label="Purchase start date"
+                        value={purchaseStartDate}
+                        max={purchaseEndDate || undefined}
+                        onChange={(event) => {
+                          setPurchaseStartDate(event.target.value);
+                          setCurrentPage(1);
+                        }}
+                        className="min-w-0 bg-transparent text-sm text-slate-700 outline-none"
+                      />
+                    </label>
+                    <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+                      To
+                      <input
+                        type="date"
+                        aria-label="Purchase end date"
+                        value={purchaseEndDate}
+                        min={purchaseStartDate || undefined}
+                        onChange={(event) => {
+                          setPurchaseEndDate(event.target.value);
+                          setCurrentPage(1);
+                        }}
+                        className="min-w-0 bg-transparent text-sm text-slate-700 outline-none"
+                      />
+                    </label>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={exportPurchases}
@@ -388,13 +444,14 @@ function AddMedicinePage() {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1020px] text-left">
+              <table className="w-full min-w-[1160px] text-left">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Medicine</th>
                     <th className="px-5 py-3 font-semibold">Batch</th>
                     <th className="px-5 py-3 font-semibold">Supplier</th>
                     <th className="px-5 py-3 font-semibold">Recorded date</th>
+                    <th className="px-5 py-3 font-semibold">Payment type</th>
                     <th className="px-5 py-3 font-semibold">Quantity</th>
                     <th className="px-5 py-3 font-semibold">Purchase price</th>
                     <th className="px-5 py-3 font-semibold">Expiry date</th>
@@ -403,13 +460,13 @@ function AddMedicinePage() {
                 <tbody className="divide-y divide-slate-100">
                   {loadingPurchases ? (
                     <tr>
-                      <td colSpan="7" className="px-5 py-14 text-center text-sm text-slate-500">
+                      <td colSpan="8" className="px-5 py-14 text-center text-sm text-slate-500">
                         Loading purchased drugs...
                       </td>
                     </tr>
                   ) : purchaseError ? (
                     <tr>
-                      <td colSpan="7" className="px-5 py-14 text-center text-sm text-slate-500">
+                      <td colSpan="8" className="px-5 py-14 text-center text-sm text-slate-500">
                         Purchased drugs could not be loaded.
                       </td>
                     </tr>
@@ -434,6 +491,9 @@ function AddMedicinePage() {
                             : "—"}
                         </td>
                         <td className="px-5 py-4 text-sm text-slate-700">
+                          {medicine.purchasePaymentType || "—"}
+                        </td>
+                        <td className="px-5 py-4 text-sm text-slate-700">
                           {medicine.quantity} {medicine.unit}
                         </td>
                         <td className="px-5 py-4 text-sm font-semibold text-slate-900">
@@ -448,7 +508,7 @@ function AddMedicinePage() {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="7" className="px-5 py-14 text-center">
+                      <td colSpan="8" className="px-5 py-14 text-center">
                         <Boxes className="mx-auto text-slate-300" size={28} />
                         <p className="mt-3 text-sm font-semibold text-slate-700">
                           {purchases.length === 0
@@ -610,6 +670,12 @@ function AddMedicinePage() {
                 min="0"
                 step="0.01"
                 placeholder="0.00"
+                required
+              />
+              <SelectField
+                label="Payment type"
+                name="purchasePaymentType"
+                options={purchasePaymentTypes}
                 required
               />
               <Field

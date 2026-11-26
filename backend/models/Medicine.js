@@ -60,6 +60,10 @@ const medicineSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    purchasePaymentType: {
+      type: String,
+      enum: ["Cash", "Credit", "Bank Transfer", "Mobile Money", "Card"],
+    },
     sellingPrice: {
       type: Number,
       required: true,

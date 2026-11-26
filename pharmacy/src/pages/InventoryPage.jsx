@@ -20,6 +20,35 @@ const statusStyles = {
   "Out of Stock": "bg-rose-50 text-rose-700 ring-rose-600/10",
 };
 
+const purchasePaymentTypes = [
+  "Cash",
+  "Credit",
+  "Bank Transfer",
+  "Mobile Money",
+  "Card",
+];
+
+function matchesDatePeriod(dateValue, period) {
+  if (period === "All time") return true;
+
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return false;
+
+  const now = new Date();
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+
+  if (period === "This week") {
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  } else if (period === "This month") {
+    start.setDate(1);
+  } else if (period === "This year") {
+    start.setMonth(0, 1);
+  }
+
+  return date >= start && date <= now;
+}
+
 function InventoryPage({
   onNavigate,
   title = "Inventory",
@@ -70,6 +99,7 @@ function InventoryPage({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All categories");
   const [status, setStatus] = useState("All statuses");
+  const [datePeriod, setDatePeriod] = useState("All time");
   const [currentPage, setCurrentPage] = useState(1);
   const [editingDrug, setEditingDrug] = useState(null);
   const [deletingDrug, setDeletingDrug] = useState(null);
@@ -93,13 +123,16 @@ function InventoryPage({
       const matchesCategory =
         category === "All categories" || drug.category === category;
       const matchesStatus = status === "All statuses" || drug.status === status;
-      return matchesSearch && matchesCategory && matchesStatus;
+      const matchesDate =
+        !showOutOfStock ||
+        matchesDatePeriod(drug.createdAt, datePeriod);
+      return matchesSearch && matchesCategory && matchesStatus && matchesDate;
     });
-  }, [drugs, search, category, status]);
+  }, [drugs, search, category, status, datePeriod, showOutOfStock]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, category, status]);
+  }, [search, category, status, datePeriod]);
 
   const totalPages = Math.max(1, Math.ceil(filteredDrugs.length / pageSize));
   const pageStart = (currentPage - 1) * pageSize;
@@ -117,9 +150,11 @@ function InventoryPage({
       "Brand Name",
       "Category",
       "Batch",
+      "Added Date",
       "Quantity",
       "Unit",
       "Purchase Price",
+      "Purchase Payment Type",
       "Selling Price",
       "Expiry Date",
       "Status",
@@ -130,9 +165,13 @@ function InventoryPage({
       drug.brandName,
       drug.category,
       drug.batchNumber,
+      drug.createdAt
+        ? new Date(drug.createdAt).toLocaleDateString()
+        : "",
       drug.quantity,
       drug.unit,
       drug.purchasePrice,
+      drug.purchasePaymentType,
       drug.sellingPrice,
       drug.expiryDate,
       drug.status,
@@ -172,6 +211,7 @@ function InventoryPage({
       batchNumber: String(form.get("batchNumber") || "").trim(),
       quantity: Number(form.get("quantity")),
       purchasePrice: Number(form.get("purchasePrice")),
+      purchasePaymentType: form.get("purchasePaymentType"),
       sellingPrice: Number(form.get("sellingPrice")),
       expiryDate: form.get("expiryDate"),
       minStock: Number(form.get("minStock")),
@@ -318,6 +358,7 @@ function InventoryPage({
             <FilterSelect
               value={status}
               onChange={setStatus}
+              ariaLabel="Filter by stock status"
               options={
                 showOutOfStock
                   ? [
@@ -329,6 +370,20 @@ function InventoryPage({
                   : ["All statuses", "In Stock", "Low Stock"]
               }
             />
+            {showOutOfStock && (
+              <FilterSelect
+                value={datePeriod}
+                onChange={setDatePeriod}
+                ariaLabel="Filter by date added"
+                options={[
+                  "All time",
+                  "Today",
+                  "This week",
+                  "This month",
+                  "This year",
+                ]}
+              />
+            )}
             <button
               type="button"
               onClick={exportInventory}
@@ -341,14 +396,22 @@ function InventoryPage({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left">
+          <table
+            className={`w-full text-left ${
+              showOutOfStock ? "min-w-[1100px]" : "min-w-[980px]"
+            }`}
+          >
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <th className="px-5 py-3">Medicine</th>
                 <th className="px-5 py-3">Category</th>
                 <th className="px-5 py-3">Batch</th>
+                {showOutOfStock && (
+                  <th className="px-5 py-3">Added date</th>
+                )}
                 <th className="px-5 py-3">Stock</th>
                 <th className="px-5 py-3">Purchase</th>
+                <th className="px-5 py-3">Payment type</th>
                 <th className="px-5 py-3">Selling</th>
                 <th className="px-5 py-3">Expiry date</th>
                 <th className="px-5 py-3">Status</th>
@@ -377,6 +440,13 @@ function InventoryPage({
                       {drug.batchNumber}
                     </span>
                   </td>
+                  {showOutOfStock && (
+                    <td className="px-5 py-4">
+                      {drug.createdAt
+                        ? new Date(drug.createdAt).toLocaleDateString()
+                        : "-"}
+                    </td>
+                  )}
                   <td className="px-5 py-4">
                     <span className="font-semibold text-slate-900">
                       {drug.quantity}
@@ -386,6 +456,9 @@ function InventoryPage({
                     </span>
                   </td>
                   <td className="px-5 py-4">ETB {drug.purchasePrice}</td>
+                  <td className="px-5 py-4">
+                    {drug.purchasePaymentType || "—"}
+                  </td>
                   <td className="px-5 py-4">ETB {drug.sellingPrice}</td>
                   <td className="px-5 py-4">
                     {drug.expiryDate
@@ -593,6 +666,22 @@ function InventoryPage({
                 defaultValue={editingDrug.purchasePrice}
                 required
               />
+              <label className="block text-sm font-medium text-slate-700">
+                Purchase payment type
+                <select
+                  name="purchasePaymentType"
+                  defaultValue={editingDrug.purchasePaymentType || ""}
+                  required
+                  className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+                >
+                  <option value="" disabled>
+                    Select payment type
+                  </option>
+                  {purchasePaymentTypes.map((paymentType) => (
+                    <option key={paymentType}>{paymentType}</option>
+                  ))}
+                </select>
+              </label>
               <ModalField
                 label="Selling price"
                 name="sellingPrice"
@@ -715,12 +804,13 @@ function ModalField({ label, name, type = "text", defaultValue, ...props }) {
   );
 }
 
-function FilterSelect({ value, onChange, options }) {
+function FilterSelect({ value, onChange, options, ariaLabel }) {
   return (
     <div className="relative">
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        aria-label={ariaLabel}
         className="h-10 appearance-none rounded-lg border border-slate-200 bg-white py-0 pl-3 pr-9 text-sm font-medium text-slate-600 outline-none focus:border-green-500"
       >
         {options.map((option) => (

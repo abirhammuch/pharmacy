@@ -12,6 +12,7 @@ const editableFields = [
   "manufacturer",
   "batchNumber",
   "purchasePrice",
+  "purchasePaymentType",
   "sellingPrice",
   "quantity",
   "unit",
