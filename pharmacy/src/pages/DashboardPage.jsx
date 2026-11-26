@@ -134,11 +134,11 @@ function DashboardPage({ onNavigate }) {
         {auth.user?.role === "admin" && (
           <button
             type="button"
-            onClick={() => onNavigate("Add Medicine")}
+            onClick={() => onNavigate("Purchase")}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-green-700"
           >
             <PackagePlus size={18} />
-            Add Medicine
+            Purchase
           </button>
         )}
       </div>

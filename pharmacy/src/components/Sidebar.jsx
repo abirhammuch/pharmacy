@@ -16,7 +16,7 @@ import { AppContext } from "../context/AppContext";
 const navigation = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Inventory", icon: Boxes },
-  { label: "Add Medicine", icon: PackagePlus },
+  { label: "Purchase", icon: PackagePlus },
   { label: "Sell Medicine", icon: ShoppingCart },
   { label: "Sold Drugs", icon: ReceiptText },
   { label: "Expiry Tracker", icon: CalendarClock },
