@@ -16,6 +16,8 @@ import SellMedicinePage from "./pages/SellMedicinePage";
 import CustomersPage from "./pages/CustomersPage";
 import AuthPage from "./pages/AuthPage";
 import SoldDrugsPage from "./pages/SoldDrugsPage";
+import ExpiryTrackerPage from "./pages/ExpiryTrackerPage";
+import ExpensesPage from "./pages/ExpensesPage";
 import { AppContext } from "./context/AppContext";
 
 const routeLabels = {
@@ -28,6 +30,8 @@ const routeLabels = {
   "/sell-medicine": "Sell Medicine",
   "/sold-drugs": "Sold Drugs",
   "/add-seller": "Add Seller",
+  "/expiry-tracker": "Expiry Tracker",
+  "/expenses": "Expenses",
 };
 
 const routePaths = {
@@ -38,6 +42,8 @@ const routePaths = {
   "Sell Medicine": "/sell-medicine",
   "Sold Drugs": "/sold-drugs",
   "Add Seller": "/add-seller",
+  "Expiry Tracker": "/expiry-tracker",
+  Expenses: "/expenses",
 };
 
 function AppRoutes() {
@@ -150,6 +156,14 @@ function AppRoutes() {
           element={<SellMedicinePage onNavigate={navigateToPage} />}
         />
         <Route path="/sold-drugs" element={<SoldDrugsPage />} />
+        <Route
+          path="/expiry-tracker"
+          element={<ExpiryTrackerPage onNavigate={navigateToPage} />}
+        />
+        <Route
+          path="/expenses"
+          element={<ExpensesPage />}
+        />
         <Route path="/add-seller" element={<CustomersPage />} />
         <Route
           path="/customers"

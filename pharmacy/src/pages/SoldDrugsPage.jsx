@@ -13,6 +13,9 @@ function SoldDrugsPage() {
   const { auth } = useContext(AppContext);
   const [sales, setSales] = useState([]);
   const [search, setSearch] = useState("");
+  const [sellerFilter, setSellerFilter] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -27,7 +30,7 @@ function SoldDrugsPage() {
         const tokenKey =
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
-        const response = await fetch("http://localhost:5000/api/sales", {
+        const response = await fetch("http://localhost:5000/api/sales?all=true", {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();
@@ -58,21 +61,49 @@ function SoldDrugsPage() {
           date: sale.date,
           paymentMethod: sale.paymentMethod,
           soldBy: sale.soldBy?.name || "Unknown seller",
+          soldById: sale.soldBy?._id || "unknown",
         })),
       )
       .filter((item) => {
-        if (!query) return true;
-        return [item.name, item.saleId, item.soldBy].some((value) =>
-          String(value || "")
-            .toLowerCase()
-            .includes(query),
+        const saleDate = new Date(item.date);
+        const matchesSearch =
+          !query ||
+          [item.name, item.saleId, item.soldBy].some((value) =>
+            String(value || "")
+              .toLowerCase()
+              .includes(query),
+          );
+        const matchesSeller =
+          sellerFilter === "all" || item.soldById === sellerFilter;
+        const matchesStart =
+          !startDate ||
+          saleDate >= new Date(`${startDate}T00:00:00`);
+        const matchesEnd =
+          !endDate ||
+          saleDate <= new Date(`${endDate}T23:59:59.999`);
+        return (
+          matchesSearch &&
+          matchesSeller &&
+          matchesStart &&
+          matchesEnd
         );
       });
-  }, [sales, search]);
+  }, [sales, search, sellerFilter, startDate, endDate]);
+
+  const sellers = useMemo(() => {
+    const uniqueSellers = new Map();
+    sales.forEach((sale) => {
+      const id = sale.soldBy?._id || "unknown";
+      uniqueSellers.set(id, sale.soldBy?.name || "Unknown seller");
+    });
+    return [...uniqueSellers.entries()].sort((a, b) =>
+      a[1].localeCompare(b[1]),
+    );
+  }, [sales]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, sales]);
+  }, [search, sellerFilter, startDate, endDate, sales]);
 
   const totalPages = Math.max(1, Math.ceil(soldItems.length / pageSize));
   const pageStart = (currentPage - 1) * pageSize;
@@ -86,6 +117,7 @@ function SoldDrugsPage() {
     (sum, item) => sum + Number(item.subtotal || 0),
     0,
   );
+  const filteredSaleCount = new Set(soldItems.map((item) => item.saleId)).size;
 
   return (
     <div className="mx-auto max-w-[1440px]">
@@ -108,7 +140,7 @@ function SoldDrugsPage() {
         <SummaryCard
           icon={ShoppingBag}
           label="Recorded sales"
-          value={sales.length.toLocaleString()}
+          value={filteredSaleCount.toLocaleString()}
         />
         <SummaryCard
           icon={CheckCircle2}
@@ -118,24 +150,64 @@ function SoldDrugsPage() {
       </div>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4">
           <div>
             <h2 className="font-bold text-slate-900">Sold medicines</h2>
             <p className="mt-1 text-xs text-slate-500">
               Individual medicines recorded in completed sales
             </p>
           </div>
-          <div className="relative w-full sm:max-w-xs">
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              size={17}
-            />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search sold drugs..."
-              className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
-            />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="relative sm:col-span-2 xl:col-span-1">
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={17}
+              />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search sold drugs..."
+                className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+              />
+            </div>
+            <label className="sr-only" htmlFor="sold-drugs-seller">
+              Filter by seller
+            </label>
+            <select
+              id="sold-drugs-seller"
+              value={sellerFilter}
+              onChange={(event) => setSellerFilter(event.target.value)}
+              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+            >
+              <option value="all">All sellers</option>
+              {sellers.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+              From
+              <input
+                type="date"
+                aria-label="Start date"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(event) => setStartDate(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-700 outline-none"
+              />
+            </label>
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+              To
+              <input
+                type="date"
+                aria-label="End date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(event) => setEndDate(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-700 outline-none"
+              />
+            </label>
           </div>
         </div>
 
@@ -199,8 +271,8 @@ function SoldDrugsPage() {
           </div>
         ) : (
           <div className="px-5 py-14 text-center text-sm text-slate-500">
-            {search
-              ? "No sold drugs match your search."
+            {search || sellerFilter !== "all" || startDate || endDate
+              ? "No sold drugs match the selected filters."
               : "No sold drugs recorded yet."}
           </div>
         )}

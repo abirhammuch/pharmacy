@@ -7,6 +7,8 @@ import {
   Settings,
   ShoppingCart,
   Users,
+  CalendarClock,
+  WalletCards,
 } from "lucide-react";
 import { useContext } from "react";
 import { AppContext } from "../context/AppContext";
@@ -17,6 +19,8 @@ const navigation = [
   { label: "Add Medicine", icon: PackagePlus },
   { label: "Sell Medicine", icon: ShoppingCart },
   { label: "Sold Drugs", icon: ReceiptText },
+  { label: "Expiry Tracker", icon: CalendarClock },
+  { label: "Expenses", icon: WalletCards },
   { label: "Add Seller", icon: Users },
   { label: "Reports", icon: BarChart3 },
 ];
@@ -31,6 +35,8 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
             "Inventory",
             "Sell Medicine",
             "Sold Drugs",
+            "Expiry Tracker",
+            "Expenses",
             "Reports",
           ].includes(label),
         )

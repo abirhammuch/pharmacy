@@ -5,11 +5,15 @@ import Sale from "../models/Sale.js";
 
 export async function getSales(req, res, next) {
   try {
-    const filter = req.auth?.role === "seller" ? { soldBy: req.auth.sub } : {};
-    const sales = await Sale.find(filter)
+    const filter =
+      req.auth?.role === "seller" ? { soldBy: req.auth.sub } : {};
+    const salesQuery = Sale.find(filter)
       .populate("soldBy", "name email role")
-      .sort({ date: -1 })
-      .limit(100);
+      .sort({ date: -1 });
+    if (req.query.all !== "true") {
+      salesQuery.limit(100);
+    }
+    const sales = await salesQuery;
     return res.json(sales);
   } catch (error) {
     return next(error);

@@ -304,18 +304,20 @@ function DashboardPage({ onNavigate }) {
         </section>
       </div>
 
-      <section className="mt-5 grid gap-4 sm:grid-cols-3">
+      <section className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <QuickAction
           icon={ShoppingCart}
           title="Create order"
           text="Process a customer sale"
           tone="green"
+          onClick={() => onNavigate("Sell Medicine")}
         />
         <QuickAction
           icon={Users}
           title="Customers"
           text="View customer records"
           tone="blue"
+          onClick={() => auth.user?.role === "admin" ? onNavigate("Add Seller") : onNavigate("Sold Drugs")}
         />
         <QuickAction
           icon={Boxes}
@@ -323,6 +325,13 @@ function DashboardPage({ onNavigate }) {
           text="Review all medicines"
           tone="amber"
           onClick={() => onNavigate("Inventory")}
+        />
+        <QuickAction
+          icon={CalendarClock}
+          title="Expiry tracker"
+          text="Review medicine expiry dates"
+          tone="red"
+          onClick={() => onNavigate("Expiry Tracker")}
         />
       </section>
     </div>
@@ -360,6 +369,7 @@ function QuickAction({ icon: Icon, title, text, tone, onClick }) {
     green: "bg-green-50 text-green-600",
     blue: "bg-blue-50 text-blue-600",
     amber: "bg-amber-50 text-amber-600",
+    red: "bg-rose-50 text-rose-600",
   };
 
   return (
