@@ -2,16 +2,17 @@ import mongoose from "mongoose";
 import Expense from "../models/Expense.js";
 
 const categories = [
-  "Electricity",
-  "Water",
   "Rent",
-  "Internet",
-  "Supplies",
+  "Salaries",
+  "Electricity",
   "Transport",
-  "Maintenance",
+  "Supplies",
   "Other",
+  "cashier tip",
+  "Water",
+  "Internet",
+  "Maintenance",
 ];
-const paymentMethods = ["Cash", "Bank Transfer", "Mobile Money", "Card"];
 
 export async function getExpenses(req, res, next) {
   try {
@@ -28,23 +29,19 @@ export async function getExpenses(req, res, next) {
 
 export async function createExpense(req, res, next) {
   const {
-    title,
+    description,
+    title: legacyTitle,
     category,
     amount,
     date,
-    paymentMethod,
-    vendor,
-    note,
   } = req.body ?? {};
+  const expenseDescription = description ?? legacyTitle;
 
-  if (typeof title !== "string" || !title.trim()) {
-    return res.status(400).json({ message: "Expense title is required" });
+  if (typeof expenseDescription !== "string" || !expenseDescription.trim()) {
+    return res.status(400).json({ message: "Expense description is required" });
   }
   if (!categories.includes(category)) {
     return res.status(400).json({ message: "Invalid expense category" });
-  }
-  if (!paymentMethods.includes(paymentMethod)) {
-    return res.status(400).json({ message: "Invalid payment method" });
   }
 
   const parsedAmount = Number(amount);
@@ -59,13 +56,10 @@ export async function createExpense(req, res, next) {
 
   try {
     const expense = await Expense.create({
-      title: title.trim(),
+      title: expenseDescription.trim(),
       category,
       amount: parsedAmount,
       date: parsedDate,
-      paymentMethod,
-      vendor: typeof vendor === "string" ? vendor.trim() : "",
-      note: typeof note === "string" ? note.trim() : "",
       createdBy: req.auth.sub,
     });
     return res.status(201).json(expense);
@@ -83,31 +77,27 @@ export async function updateExpense(req, res, next) {
   }
 
   const {
-    title,
+    description,
+    title: legacyTitle,
     category,
     amount,
     date,
-    paymentMethod,
-    vendor,
-    note,
   } = req.body ?? {};
+  const expenseDescription = description ?? legacyTitle;
 
-  if (typeof title !== "string" || !title.trim()) {
-    return res.status(400).json({ message: "Expense title is required" });
+  if (typeof expenseDescription !== "string" || !expenseDescription.trim()) {
+    return res.status(400).json({ message: "Expense description is required" });
   }
   if (!categories.includes(category)) {
     return res.status(400).json({ message: "Invalid expense category" });
-  }
-  if (!paymentMethods.includes(paymentMethod)) {
-    return res.status(400).json({ message: "Invalid payment method" });
   }
 
   const parsedAmount = Number(amount);
   if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
     return res.status(400).json({ message: "Invalid expense amount" });
   }
-  const parsedDate = date ? new Date(date) : null;
-  if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
+  const parsedDate = date ? new Date(date) : undefined;
+  if (parsedDate && Number.isNaN(parsedDate.getTime())) {
     return res.status(400).json({ message: "Invalid expense date" });
   }
 
@@ -121,13 +111,12 @@ export async function updateExpense(req, res, next) {
       return res.status(404).json({ message: "Expense not found" });
     }
 
-    expense.title = title.trim();
+    expense.title = expenseDescription.trim();
     expense.category = category;
     expense.amount = parsedAmount;
-    expense.date = parsedDate;
-    expense.paymentMethod = paymentMethod;
-    expense.vendor = typeof vendor === "string" ? vendor.trim() : "";
-    expense.note = typeof note === "string" ? note.trim() : "";
+    if (parsedDate) {
+      expense.date = parsedDate;
+    }
     await expense.save();
     return res.json(expense);
   } catch (error) {

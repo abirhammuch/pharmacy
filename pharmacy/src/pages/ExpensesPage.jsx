@@ -11,34 +11,31 @@ import {
   Zap,
   Droplets,
   House,
-  Wifi,
   Package,
   Bus,
-  Wrench,
   ReceiptText,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 
 const categories = [
-  "Electricity",
-  "Water",
   "Rent",
-  "Internet",
-  "Supplies",
+  "Salaries",
+  "Electricity",
   "Transport",
-  "Maintenance",
+  "Supplies",
   "Other",
+  "cashier tip",
 ];
 
 const categoryIcons = {
   Electricity: Zap,
   Water: Droplets,
   Rent: House,
-  Internet: Wifi,
   Supplies: Package,
   Transport: Bus,
-  Maintenance: Wrench,
+  Salaries: CircleDollarSign,
   Other: ReceiptText,
+  "cashier tip": ReceiptText,
 };
 
 async function readJsonResponse(response) {
@@ -107,9 +104,7 @@ function ExpensesPage() {
       const expenseDate = new Date(expense.date);
       const matchesSearch =
         !query ||
-        expense.title?.toLowerCase().includes(query) ||
-        expense.vendor?.toLowerCase().includes(query) ||
-        expense.note?.toLowerCase().includes(query);
+        expense.title?.toLowerCase().includes(query);
       const matchesCategory =
         category === "All categories" || expense.category === category;
 
@@ -142,6 +137,11 @@ function ExpensesPage() {
     return Object.entries(totals).sort((a, b) => b[1] - a[1]);
   }, [filteredExpenses]);
 
+  const expenseCategories = useMemo(
+    () => [...new Set([...categories, ...expenses.map((expense) => expense.category)])],
+    [expenses],
+  );
+
   const saveExpense = async (event) => {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -161,13 +161,9 @@ function ExpensesPage() {
             Authorization: `Bearer ${getToken()}`,
           },
           body: JSON.stringify({
-            title: String(form.get("title") || "").trim(),
+            description: String(form.get("description") || "").trim(),
             category: form.get("category"),
             amount: Number(form.get("amount")),
-            date: form.get("date"),
-            paymentMethod: form.get("paymentMethod"),
-            vendor: String(form.get("vendor") || "").trim(),
-            note: String(form.get("note") || "").trim(),
           }),
         },
       );
@@ -230,22 +226,21 @@ function ExpensesPage() {
 
   const exportCsv = () => {
     const headers = [
-      "Title",
-      "Category",
-      "Vendor",
-      "Amount",
       "Date",
-      "Payment Method",
-      "Note",
+      "Category",
+      "Description",
+      "Amount",
+      "Month",
     ];
     const rows = filteredExpenses.map((expense) => [
-      expense.title,
-      expense.category,
-      expense.vendor,
-      expense.amount,
       new Date(expense.date).toLocaleDateString(),
-      expense.paymentMethod,
-      expense.note,
+      expense.category,
+      expense.title,
+      expense.amount,
+      new Date(expense.date).toLocaleDateString(undefined, {
+        month: "short",
+        year: "numeric",
+      }),
     ]);
     const csv = [headers, ...rows]
       .map((row) =>
@@ -342,7 +337,7 @@ function ExpensesPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search expense, vendor, or note..."
+              placeholder="Search description..."
               className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
             />
           </div>
@@ -352,7 +347,7 @@ function ExpensesPage() {
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none"
           >
             <option>All categories</option>
-            {categories.map((item) => (
+            {expenseCategories.map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
@@ -369,14 +364,14 @@ function ExpensesPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-left">
+          <table className="w-full min-w-[760px] text-left">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-5 py-3 font-semibold">Expense</th>
-                <th className="px-5 py-3 font-semibold">Category</th>
                 <th className="px-5 py-3 font-semibold">Date</th>
-                <th className="px-5 py-3 font-semibold">Payment</th>
+                <th className="px-5 py-3 font-semibold">Category</th>
+                <th className="px-5 py-3 font-semibold">Description</th>
                 <th className="px-5 py-3 font-semibold">Amount</th>
+                <th className="px-5 py-3 font-semibold">Month</th>
                 <th className="px-5 py-3 font-semibold"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -392,34 +387,28 @@ function ExpensesPage() {
                   const Icon = categoryIcons[expense.category] || ReceiptText;
                   return (
                     <tr key={expense._id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
-                            <Icon size={17} />
-                          </div>
-                          <div>
-                            <p className="text-sm font-bold text-slate-900">
-                              {expense.title}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              {expense.vendor || "No vendor"}{expense.note ? ` · ${expense.note}` : ""}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                          {expense.category}
-                        </span>
-                      </td>
                       <td className="px-5 py-4 text-sm text-slate-700">
                         {new Date(expense.date).toLocaleDateString()}
                       </td>
-                      <td className="px-5 py-4 text-sm text-slate-700">
-                        {expense.paymentMethod}
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <Icon size={16} className="text-slate-500" />
+                          <span className="text-sm text-slate-700">
+                            {expense.category}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 text-sm font-semibold text-slate-900">
+                        {expense.title}
                       </td>
                       <td className="px-5 py-4 text-sm font-bold text-slate-900">
                         ETB {Number(expense.amount).toLocaleString()}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-700">
+                        {new Date(expense.date).toLocaleDateString(undefined, {
+                          month: "short",
+                          year: "numeric",
+                        })}
                       </td>
                       <td className="px-5 py-4 text-right">
                         <div className="flex justify-end gap-1">
@@ -476,7 +465,7 @@ function ExpensesPage() {
                   {editingExpense ? "Edit expense" : "Add expense"}
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Record a pharmacy operating cost
+                  Enter category, description, and amount.
                 </p>
               </div>
               <button
@@ -492,33 +481,31 @@ function ExpensesPage() {
               </button>
             </div>
             <form onSubmit={saveExpense} className="space-y-4 p-5">
-              <FormField label="Expense title" name="title" placeholder="e.g. July electric bill" defaultValue={editingExpense?.title || ""} required />
+              <FormField
+                label="Description"
+                name="description"
+                placeholder="e.g. November rent"
+                defaultValue={editingExpense?.title || ""}
+                required
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-semibold text-slate-700">
                   Category
-                  <select name="category" required defaultValue={editingExpense?.category || "Electricity"} className="mt-2 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-green-500">
-                    {categories.map((item) => <option key={item}>{item}</option>)}
+                  <select name="category" required defaultValue={editingExpense?.category || categories[0]} className="mt-2 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-green-500">
+                    {[
+                      ...categories,
+                      ...(editingExpense &&
+                      !categories.includes(editingExpense.category)
+                        ? [editingExpense.category]
+                        : []),
+                    ].map((item) => <option key={item}>{item}</option>)}
                   </select>
                 </label>
                 <FormField label="Amount (ETB)" name="amount" type="number" min="0" step="0.01" placeholder="0.00" defaultValue={editingExpense?.amount ?? ""} required />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Date" name="date" type="date" defaultValue={editingExpense?.date ? new Date(editingExpense.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)} required />
-                <label className="text-sm font-semibold text-slate-700">
-                  Payment method
-                  <select name="paymentMethod" required defaultValue={editingExpense?.paymentMethod || "Cash"} className="mt-2 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-green-500">
-                    <option>Cash</option>
-                    <option>Bank Transfer</option>
-                    <option>Mobile Money</option>
-                    <option>Card</option>
-                  </select>
-                </label>
+              <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                Date and month are recorded automatically.
               </div>
-              <FormField label="Vendor / provider" name="vendor" placeholder="e.g. Ethiopian Electric Utility" defaultValue={editingExpense?.vendor || ""} />
-              <label className="block text-sm font-semibold text-slate-700">
-                Note
-                <textarea name="note" rows="3" defaultValue={editingExpense?.note || ""} placeholder="Optional details..." className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal outline-none focus:border-green-500" />
-              </label>
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
                 <button type="button" onClick={() => { setShowForm(false); setEditingExpense(null); }} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                   Cancel

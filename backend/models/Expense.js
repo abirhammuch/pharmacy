@@ -11,14 +11,16 @@ const expenseSchema = new mongoose.Schema(
       type: String,
       required: true,
       enum: [
-        "Electricity",
-        "Water",
         "Rent",
-        "Internet",
-        "Supplies",
+        "Salaries",
+        "Electricity",
         "Transport",
-        "Maintenance",
+        "Supplies",
         "Other",
+        "cashier tip",
+        "Water",
+        "Internet",
+        "Maintenance",
       ],
     },
     amount: {
@@ -33,7 +35,6 @@ const expenseSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      required: true,
       enum: ["Cash", "Bank Transfer", "Mobile Money", "Card"],
     },
     vendor: {
