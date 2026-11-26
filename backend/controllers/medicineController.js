@@ -21,6 +21,8 @@ const editableFields = [
   "expiryDate",
   "supplier",
 ];
+const sellerSaleFields =
+  "name genericName brandName batchNumber quantity sellingPrice strength unit";
 
 function getMedicineInput(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -43,7 +45,11 @@ function handleMedicineError(error, res, next) {
 
 export async function getMedicines(req, res, next) {
   try {
-    const medicines = await Medicine.find().sort({ updatedAt: -1 });
+    const query = Medicine.find().sort({ updatedAt: -1 });
+    if (req.auth?.role === "seller") {
+      query.select(sellerSaleFields);
+    }
+    const medicines = await query;
     return res.json(medicines);
   } catch (error) {
     return next(error);
@@ -56,7 +62,11 @@ export async function getMedicineById(req, res, next) {
   }
 
   try {
-    const medicine = await Medicine.findById(req.params.id);
+    const query = Medicine.findById(req.params.id);
+    if (req.auth?.role === "seller") {
+      query.select(sellerSaleFields);
+    }
+    const medicine = await query;
     if (!medicine) {
       return res.status(404).json({ message: "Medicine not found" });
     }

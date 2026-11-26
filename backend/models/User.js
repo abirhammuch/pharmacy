@@ -28,6 +28,10 @@ const userSchema = new mongoose.Schema(
       default: "seller",
       lowercase: true,
     },
+    active: {
+      type: Boolean,
+      default: true,
+    },
     adminBootstrap: {
       type: Boolean,
       default: false,

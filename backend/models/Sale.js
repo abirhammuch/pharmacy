@@ -62,10 +62,15 @@ const saleSchema = new mongoose.Schema(
     paymentMethod: {
       type: String,
       required: true,
-      enum: ["Cash", "Card", "Mobile Money"],
+      enum: ["Telebirr", "Cash", "Credit", "Mobile Banking"],
       trim: true,
     },
     amountReceived: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    balanceDue: {
       type: Number,
       required: true,
       min: 0,

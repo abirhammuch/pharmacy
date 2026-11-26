@@ -1,21 +1,27 @@
 import { Router } from "express";
 import {
   createSeller,
+  deleteSeller,
   getSellers,
   loginAdmin,
   loginUser,
   registerAdminUser,
   registerUser,
+  updateSeller,
+  updateSellerStatus,
 } from "../controllers/userController.js";
 import authenticate from "../middleware/authenticate.js";
 
 const userRoutes = Router();
 
-userRoutes.post("/register", registerUser);
+userRoutes.post("/register", authenticate, registerUser);
 userRoutes.post("/login", loginUser);
 userRoutes.post("/admin/register", registerAdminUser);
 userRoutes.post("/admin", loginAdmin);
 userRoutes.get("/sellers", authenticate, getSellers);
 userRoutes.post("/sellers", authenticate, createSeller);
+userRoutes.put("/sellers/:id", authenticate, updateSeller);
+userRoutes.patch("/sellers/:id/status", authenticate, updateSellerStatus);
+userRoutes.delete("/sellers/:id", authenticate, deleteSeller);
 
 export default userRoutes;

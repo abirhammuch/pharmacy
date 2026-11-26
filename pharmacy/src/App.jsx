@@ -30,7 +30,7 @@ const routeLabels = {
   "/reports": "Reports",
   "/sell-medicine": "Sell Medicine",
   "/sold-drugs": "Sold Drugs",
-  "/add-seller": "Add Seller",
+  "/add-seller": "Seller Management",
   "/expiry-tracker": "Expiry Tracker",
   "/expenses": "Expenses",
 };
@@ -43,7 +43,7 @@ const routePaths = {
   Reports: "/reports",
   "Sell Medicine": "/sell-medicine",
   "Sold Drugs": "/sold-drugs",
-  "Add Seller": "/add-seller",
+  "Seller Management": "/add-seller",
   "Expiry Tracker": "/expiry-tracker",
   Expenses: "/expenses",
 };
@@ -56,11 +56,14 @@ function AppRoutes() {
 
   const navigateToPage = (page) => {
     if (page === "Dashboard") {
-      navigate(auth.user?.role === "admin" ? "/admin" : "/seller");
+      navigate(
+        auth.user?.role === "admin" ? "/admin" : "/sell-medicine",
+      );
       return;
     }
     navigate(
-      routePaths[page] || (auth.user?.role === "admin" ? "/admin" : "/seller"),
+      routePaths[page] ||
+        (auth.user?.role === "admin" ? "/admin" : "/sell-medicine"),
     );
   };
 
@@ -90,12 +93,10 @@ function AppRoutes() {
   }
 
   const role = auth.user?.role;
+  const normalizedPath = location.pathname.replace(/\/+$/, "") || "/";
 
-  if (
-    role === "seller" &&
-    ["/admin", "/admin/login", "/dashboard"].includes(location.pathname)
-  ) {
-    return <Navigate to="/seller" replace />;
+  if (role === "seller" && normalizedPath !== "/sell-medicine") {
+    return <Navigate to="/sell-medicine" replace />;
   }
 
   if (
@@ -108,14 +109,7 @@ function AppRoutes() {
   }
 
   if (location.pathname === "/login") {
-    return <Navigate to={role === "admin" ? "/admin" : "/seller"} replace />;
-  }
-
-  if (
-    role === "seller" &&
-    ["/add-medicine", "/add-seller", "/customers"].includes(location.pathname)
-  ) {
-    return <Navigate to="/seller" replace />;
+    return <Navigate to="/admin" replace />;
   }
 
   return (
@@ -124,7 +118,10 @@ function AppRoutes() {
         <Route
           path="/"
           element={
-            <Navigate to={role === "admin" ? "/admin" : "/seller"} replace />
+            <Navigate
+              to={role === "admin" ? "/admin" : "/sell-medicine"}
+              replace
+            />
           }
         />
         <Route
@@ -138,7 +135,10 @@ function AppRoutes() {
         <Route
           path="/dashboard"
           element={
-            <Navigate to={role === "admin" ? "/admin" : "/seller"} replace />
+            <Navigate
+              to={role === "admin" ? "/admin" : "/sell-medicine"}
+              replace
+            />
           }
         />
         <Route

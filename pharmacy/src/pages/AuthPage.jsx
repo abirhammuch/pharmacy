@@ -65,7 +65,9 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
       }
 
       onLogin(data);
-      navigate(role === "admin" ? "/admin" : "/seller", { replace: true });
+      navigate(role === "admin" ? "/admin" : "/sell-medicine", {
+        replace: true,
+      });
     } catch (requestError) {
       setError(
         requestError.message === "Failed to fetch"

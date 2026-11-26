@@ -30,7 +30,9 @@ export async function createSale(req, res, next) {
       .json({ message: "Add at least one medicine to the sale" });
   }
 
-  if (!["Cash", "Card", "Mobile Money"].includes(paymentMethod)) {
+  if (
+    !["Telebirr", "Cash", "Credit", "Mobile Banking"].includes(paymentMethod)
+  ) {
     return res.status(400).json({ message: "Invalid payment method" });
   }
 
@@ -84,12 +86,21 @@ export async function createSale(req, res, next) {
       body.amountReceived === null ||
       body.amountReceived === "" ||
       !Number.isFinite(amountReceived) ||
-      amountReceived < total
+      amountReceived < 0
     ) {
+      return res.status(400).json({ message: "Invalid amount paid" });
+    }
+    if (paymentMethod === "Credit" && amountReceived > total) {
+      return res.status(400).json({
+        message: "Amount paid for a credit sale cannot exceed the sale total",
+      });
+    }
+    if (paymentMethod !== "Credit" && amountReceived < total) {
       return res
         .status(400)
         .json({ message: "Amount paid must cover the sale total" });
     }
+    const balanceDue = Math.max(0, total - amountReceived);
 
     const saleItems = [];
 
@@ -122,6 +133,7 @@ export async function createSale(req, res, next) {
           : "Walk-in customer",
       paymentMethod,
       amountReceived,
+      balanceDue,
       items: saleItems,
       total,
     });

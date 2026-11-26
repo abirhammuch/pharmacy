@@ -7,6 +7,8 @@ import {
   ShoppingBag,
   CircleDollarSign,
   X,
+  Edit3,
+  Trash2,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 
@@ -21,6 +23,8 @@ function CustomersPage() {
   const [sellerLoading, setSellerLoading] = useState(false);
   const [sellerError, setSellerError] = useState("");
   const [sellerSuccess, setSellerSuccess] = useState("");
+  const [editingSeller, setEditingSeller] = useState(null);
+  const [deletingSeller, setDeletingSeller] = useState(null);
 
   const getAuthHeaders = (json = false) => {
     const token = localStorage.getItem("admintokn");
@@ -74,32 +78,135 @@ function CustomersPage() {
     loadSellers();
   }, [auth.user?.role, isCustomersPage]);
 
-  const addSeller = async (event) => {
+  const saveSeller = async (event) => {
     event.preventDefault();
     setSellerError("");
     setSellerSuccess("");
     setSellerLoading(true);
 
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const sellerToEdit = editingSeller;
+    const password = String(form.get("password") || "");
+    const payload = {
+      name: String(form.get("name") || "").trim(),
+      email: String(form.get("email") || "").trim(),
+    };
+    if (!sellerToEdit || password) {
+      payload.password = password;
+    }
 
     try {
-      const response = await fetch("http://localhost:5000/api/users/sellers", {
-        method: "POST",
-        headers: getAuthHeaders(true),
-        body: JSON.stringify({
-          name: String(form.get("name") || "").trim(),
-          email: String(form.get("email") || "").trim(),
-          password: String(form.get("password") || ""),
-        }),
-      });
+      const response = await fetch(
+        `http://localhost:5000/api/users/sellers${
+          sellerToEdit ? `/${sellerToEdit._id || sellerToEdit.id}` : ""
+        }`,
+        {
+          method: sellerToEdit ? "PUT" : "POST",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify(payload),
+        },
+      );
       const data = await response.json();
 
       if (!response.ok)
-        throw new Error(data.message || "Unable to add seller.");
+        throw new Error(
+          data.message ||
+            (sellerToEdit ? "Unable to update seller." : "Unable to add seller."),
+        );
 
-      setSellers((current) => [data, ...current]);
-      setSellerSuccess(`${data.name} was added successfully.`);
-      event.currentTarget.reset();
+      if (sellerToEdit) {
+        const sellerId = sellerToEdit._id || sellerToEdit.id;
+        setSellers((current) =>
+          current.map((seller) =>
+            (seller._id || seller.id) === sellerId ? data : seller,
+          ),
+        );
+        setSellerSuccess(`${data.name} was updated successfully.`);
+        setEditingSeller(null);
+      } else {
+        setSellers((current) => [data, ...current]);
+        setSellerSuccess(`${data.name} was added successfully.`);
+      }
+      formElement.reset();
+    } catch (error) {
+      setSellerError(error.message);
+    } finally {
+      setSellerLoading(false);
+    }
+  };
+
+  const deleteSeller = async () => {
+    if (!deletingSeller) return;
+
+    setSellerError("");
+    setSellerSuccess("");
+    setSellerLoading(true);
+    const sellerToDelete = deletingSeller;
+    const sellerId = sellerToDelete._id || sellerToDelete.id;
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/users/sellers/${sellerId}`,
+        {
+          method: "DELETE",
+          headers: getAuthHeaders(),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete seller.");
+      }
+
+      setSellers((current) =>
+        current.filter((seller) => (seller._id || seller.id) !== sellerId),
+      );
+      if (
+        editingSeller &&
+        (editingSeller._id || editingSeller.id) === sellerId
+      ) {
+        setEditingSeller(null);
+      }
+      setSellerSuccess(data.message);
+      setDeletingSeller(null);
+    } catch (error) {
+      setSellerError(error.message);
+    } finally {
+      setSellerLoading(false);
+    }
+  };
+
+  const toggleSellerAccess = async (seller) => {
+    setSellerError("");
+    setSellerSuccess("");
+    setSellerLoading(true);
+    const sellerId = seller._id || seller.id;
+    const active = seller.active === false;
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/users/sellers/${sellerId}/status`,
+        {
+          method: "PATCH",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify({ active }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update seller access.");
+      }
+
+      setSellers((current) =>
+        current.map((item) =>
+          (item._id || item.id) === sellerId ? data : item,
+        ),
+      );
+      setSellerSuccess(
+        active
+          ? `${seller.name} can sign in and sell again.`
+          : `${seller.name} is temporarily restricted from signing in and selling.`,
+      );
     } catch (error) {
       setSellerError(error.message);
     } finally {
@@ -160,7 +267,7 @@ function CustomersPage() {
             {isCustomersPage ? "Customer records" : "Seller management"}
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
-            {isCustomersPage ? "Customers" : "Add Seller"}
+            {isCustomersPage ? "Customers" : "Seller Management"}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {isCustomersPage
@@ -172,6 +279,7 @@ function CustomersPage() {
           <button
             type="button"
             onClick={() => {
+              setEditingSeller(null);
               setShowSellerForm(true);
               setSellerError("");
               setSellerSuccess("");
@@ -184,26 +292,51 @@ function CustomersPage() {
         )}
       </div>
 
-      {!isCustomersPage && showSellerForm && (
+      {sellerSuccess && !showSellerForm && (
+        <div
+          role="status"
+          className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+        >
+          {sellerSuccess}
+        </div>
+      )}
+      {sellerError && !showSellerForm && !deletingSeller && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {sellerError}
+        </div>
+      )}
+      {!isCustomersPage && (showSellerForm || editingSeller) && (
         <section className="mb-5 rounded-xl border border-green-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="font-bold text-slate-900">Add new seller</h2>
+              <h2 className="font-bold text-slate-900">
+                {editingSeller ? "Edit seller account" : "Add new seller"}
+              </h2>
               <p className="mt-1 text-xs text-slate-500">
-                Create an account for pharmacy sales staff.
+                {editingSeller
+                  ? "Update the seller's name, username, or password."
+                  : "Create an account for pharmacy sales staff."}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setShowSellerForm(false)}
+              onClick={() => {
+                setEditingSeller(null);
+                setShowSellerForm(false);
+                setSellerError("");
+                setSellerSuccess("");
+              }}
               className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              aria-label="Close add seller form"
+              aria-label="Close seller form"
             >
               <X size={18} />
             </button>
           </div>
 
-          {sellerError && (
+          {sellerError && !deletingSeller && (
             <div
               role="alert"
               className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
@@ -220,34 +353,45 @@ function CustomersPage() {
             </div>
           )}
 
-          <form onSubmit={addSeller} className="grid gap-4 md:grid-cols-3">
+          <form
+            key={editingSeller ? `edit-${editingSeller._id || editingSeller.id}` : "add"}
+            onSubmit={saveSeller}
+            className="grid gap-4 md:grid-cols-3"
+          >
             <label className="text-sm font-medium text-slate-700">
               Full name
               <input
                 name="name"
                 required
                 placeholder="Seller name"
+                defaultValue={editingSeller?.name || ""}
                 className="mt-2 h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-green-500"
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Email address
+              Username / email
               <input
                 name="email"
                 type="email"
                 required
                 placeholder="seller@pharmacy.com"
+                defaultValue={editingSeller?.email || ""}
                 className="mt-2 h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-green-500"
               />
             </label>
             <label className="text-sm font-medium text-slate-700">
-              Password
+              {editingSeller ? "New password (optional)" : "Password"}
               <input
                 name="password"
                 type="password"
                 minLength={6}
-                required
-                placeholder="At least 6 characters"
+                required={!editingSeller}
+                autoComplete="new-password"
+                placeholder={
+                  editingSeller
+                    ? "Leave blank to keep current password"
+                    : "At least 6 characters"
+                }
                 className="mt-2 h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-green-500"
               />
             </label>
@@ -257,7 +401,11 @@ function CustomersPage() {
                 disabled={sellerLoading}
                 className="h-10 rounded-lg bg-green-600 px-5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60"
               >
-                {sellerLoading ? "Adding..." : "Add Seller"}
+                {sellerLoading
+                  ? "Saving..."
+                  : editingSeller
+                    ? "Update Seller"
+                    : "Add Seller"}
               </button>
             </div>
           </form>
@@ -292,9 +440,61 @@ function CustomersPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-                    Seller
-                  </span>
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        seller.active === false
+                          ? "bg-amber-50 text-amber-800"
+                          : "bg-green-50 text-green-700"
+                      }`}
+                    >
+                      {seller.active === false ? "Restricted" : "Active"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleSellerAccess(seller)}
+                      disabled={sellerLoading}
+                      className={`rounded-lg px-2.5 py-2 text-xs font-semibold disabled:opacity-50 ${
+                        seller.active === false
+                          ? "text-green-700 hover:bg-green-50"
+                          : "text-amber-700 hover:bg-amber-50"
+                      }`}
+                      aria-label={
+                        seller.active === false
+                          ? `Restore access for ${seller.name}`
+                          : `Temporarily restrict ${seller.name}`
+                      }
+                    >
+                      {seller.active === false ? "Restore access" : "Restrict"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSeller(seller);
+                        setShowSellerForm(true);
+                        setSellerError("");
+                        setSellerSuccess("");
+                      }}
+                      disabled={sellerLoading}
+                      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-green-50 hover:text-green-700 disabled:opacity-50"
+                      aria-label={`Edit ${seller.name}`}
+                    >
+                      <Edit3 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeletingSeller(seller);
+                        setSellerError("");
+                        setSellerSuccess("");
+                      }}
+                      disabled={sellerLoading}
+                      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                      aria-label={`Delete ${seller.name}`}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -414,6 +614,57 @@ function CustomersPage() {
             )}
           </section>
         </>
+      )}
+
+      {deletingSeller && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-seller-title"
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="delete-seller-title"
+              className="text-lg font-bold text-slate-900"
+            >
+              Delete seller account?
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              This will remove sign-in access for {deletingSeller.name}. Their
+              existing sales and expense records will be preserved.
+            </p>
+            {sellerError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {sellerError}
+              </div>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeletingSeller(null);
+                  setSellerError("");
+                }}
+                disabled={sellerLoading}
+                className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={deleteSeller}
+                disabled={sellerLoading}
+                className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {sellerLoading ? "Deleting..." : "Delete seller"}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

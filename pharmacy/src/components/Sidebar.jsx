@@ -23,7 +23,7 @@ const navigation = [
   { label: "Sold Drugs", icon: ReceiptText },
   { label: "Expiry Tracker", icon: CalendarClock },
   { label: "Expenses", icon: WalletCards },
-  { label: "Add Seller", icon: Users },
+  { label: "Seller Management", icon: Users },
   { label: "Reports", icon: BarChart3 },
 ];
 
@@ -31,18 +31,7 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
   const { auth } = useContext(AppContext);
   const visibleNavigation =
     auth.user?.role === "seller"
-      ? navigation.filter(({ label }) =>
-          [
-            "Dashboard",
-            "Inventory",
-            "Drugs",
-            "Sell Medicine",
-            "Sold Drugs",
-            "Expiry Tracker",
-            "Expenses",
-            "Reports",
-          ].includes(label),
-        )
+      ? navigation.filter(({ label }) => label === "Sell Medicine")
       : navigation;
 
   return (
@@ -82,16 +71,18 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
           ))}
         </nav>
 
-        <div className="border-t border-slate-200 p-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-          >
-            <Settings size={19} />
-            <span>Settings</span>
-          </button>
-        </div>
+        {auth.user?.role === "admin" && (
+          <div className="border-t border-slate-200 p-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              <Settings size={19} />
+              <span>Settings</span>
+            </button>
+          </div>
+        )}
       </aside>
     </>
   );

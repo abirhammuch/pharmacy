@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
@@ -30,6 +31,10 @@ function sendAuthResponse(res, user, status = 200) {
 }
 
 export async function registerUser(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+
   const { name, email, password } = req.body ?? {};
 
   if (
@@ -78,7 +83,7 @@ export async function getSellers(req, res, next) {
 
   try {
     const sellers = await User.find({ role: "seller" })
-      .select("name email role createdAt")
+      .select("name email role active createdAt")
       .sort({ createdAt: -1 });
     return res.json(sellers);
   } catch (error) {
@@ -120,6 +125,7 @@ export async function createSeller(req, res, next) {
       name: seller.name,
       email: seller.email,
       role: seller.role,
+      active: seller.active,
       createdAt: seller.createdAt,
     });
   } catch (error) {
@@ -128,6 +134,122 @@ export async function createSeller(req, res, next) {
         .status(409)
         .json({ message: "An account with this email already exists" });
     }
+    return next(error);
+  }
+}
+
+export async function updateSeller(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: "Invalid seller ID" });
+  }
+
+  const { name, email, password } = req.body ?? {};
+  const hasPassword = password !== undefined && password !== "";
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    (hasPassword &&
+      (typeof password !== "string" || password.length < 6))
+  ) {
+    return res.status(400).json({
+      message:
+        "Name, a valid email, and an optional password of at least 6 characters are required",
+    });
+  }
+
+  try {
+    const seller = await User.findOne({
+      _id: req.params.id,
+      role: "seller",
+    });
+    if (!seller) {
+      return res.status(404).json({ message: "Seller not found" });
+    }
+
+    seller.name = name.trim();
+    seller.email = email.trim().toLowerCase();
+    if (hasPassword) seller.password = password;
+    await seller.save();
+
+    return res.json({
+      id: seller._id,
+      name: seller.name,
+      email: seller.email,
+      role: seller.role,
+      active: seller.active,
+      createdAt: seller.createdAt,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res
+        .status(409)
+        .json({ message: "An account with this email already exists" });
+    }
+    return next(error);
+  }
+}
+
+export async function updateSellerStatus(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: "Invalid seller ID" });
+  }
+  if (typeof req.body?.active !== "boolean") {
+    return res.status(400).json({ message: "Seller active status is required" });
+  }
+
+  try {
+    const seller = await User.findOne({
+      _id: req.params.id,
+      role: "seller",
+    });
+    if (!seller) {
+      return res.status(404).json({ message: "Seller not found" });
+    }
+
+    seller.active = req.body.active;
+    await seller.save();
+    return res.json({
+      id: seller._id,
+      name: seller.name,
+      email: seller.email,
+      role: seller.role,
+      active: seller.active,
+      createdAt: seller.createdAt,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteSeller(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: "Invalid seller ID" });
+  }
+
+  try {
+    const seller = await User.findOneAndDelete({
+      _id: req.params.id,
+      role: "seller",
+    });
+    if (!seller) {
+      return res.status(404).json({ message: "Seller not found" });
+    }
+    return res.json({
+      message:
+        "Seller account deleted. Existing sales and expense records are preserved.",
+    });
+  } catch (error) {
     return next(error);
   }
 }
@@ -212,6 +334,11 @@ async function authenticateUser(req, res, next, requiredRole) {
 
     if (requiredRole && user.role !== requiredRole) {
       return res.status(403).json({ message: "Admin access required" });
+    }
+    if (user.role === "seller" && user.active === false) {
+      return res
+        .status(403)
+        .json({ message: "Seller account is temporarily restricted" });
     }
 
     return sendAuthResponse(res, user);

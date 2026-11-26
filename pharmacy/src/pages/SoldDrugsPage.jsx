@@ -6,6 +6,7 @@ import {
   PackageSearch,
   Search,
   ShoppingBag,
+  Wallet,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 
@@ -60,6 +61,7 @@ function SoldDrugsPage() {
           saleId: sale.saleId,
           date: sale.date,
           paymentMethod: sale.paymentMethod,
+          balanceDue: Number(sale.balanceDue || 0),
           soldBy: sale.soldBy?.name || "Unknown seller",
           soldById: sale.soldBy?._id || "unknown",
         })),
@@ -118,6 +120,14 @@ function SoldDrugsPage() {
     0,
   );
   const filteredSaleCount = new Set(soldItems.map((item) => item.saleId)).size;
+  const matchingSaleIds = new Set(soldItems.map((item) => item.saleId));
+  const outstandingCredit = sales.reduce(
+    (sum, sale) =>
+      matchingSaleIds.has(sale.saleId)
+        ? sum + Number(sale.balanceDue || 0)
+        : sum,
+    0,
+  );
 
   return (
     <div className="mx-auto max-w-[1440px]">
@@ -131,7 +141,7 @@ function SoldDrugsPage() {
         </p>
       </div>
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           icon={PackageSearch}
           label="Sold items"
@@ -146,6 +156,11 @@ function SoldDrugsPage() {
           icon={CheckCircle2}
           label="Revenue"
           value={`ETB ${totalRevenue.toLocaleString()}`}
+        />
+        <SummaryCard
+          icon={Wallet}
+          label="Outstanding credit"
+          value={`ETB ${outstandingCredit.toLocaleString()}`}
         />
       </div>
 
@@ -224,13 +239,14 @@ function SoldDrugsPage() {
           </div>
         ) : soldItems.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left">
+            <table className="w-full min-w-[1000px] text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-3">Medicine</th>
                   <th className="px-5 py-3">Quantity</th>
                   <th className="px-5 py-3">Unit price</th>
                   <th className="px-5 py-3">Subtotal</th>
+                  <th className="px-5 py-3">Payment type</th>
                   <th className="px-5 py-3">Sold by</th>
                   <th className="px-5 py-3">Date</th>
                 </tr>
@@ -256,6 +272,7 @@ function SoldDrugsPage() {
                     <td className="px-5 py-4 font-semibold text-slate-900">
                       ETB {Number(item.subtotal).toLocaleString()}
                     </td>
+                    <td className="px-5 py-4">{item.paymentMethod}</td>
                     <td className="px-5 py-4">
                       <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
                         {item.soldBy}

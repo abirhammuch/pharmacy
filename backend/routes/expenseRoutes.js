@@ -9,10 +9,17 @@ import {
 
 const expenseRoutes = Router();
 
+function requireAdmin(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  return next();
+}
+
 expenseRoutes.use(authenticate);
-expenseRoutes.get("/", getExpenses);
-expenseRoutes.post("/", createExpense);
-expenseRoutes.put("/:id", updateExpense);
-expenseRoutes.delete("/:id", deleteExpense);
+expenseRoutes.get("/", requireAdmin, getExpenses);
+expenseRoutes.post("/", requireAdmin, createExpense);
+expenseRoutes.put("/:id", requireAdmin, updateExpense);
+expenseRoutes.delete("/:id", requireAdmin, deleteExpense);
 
 export default expenseRoutes;

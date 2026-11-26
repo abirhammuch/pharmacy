@@ -314,10 +314,20 @@ function DashboardPage({ onNavigate }) {
         />
         <QuickAction
           icon={Users}
-          title="Customers"
-          text="View customer records"
+          title={
+            auth.user?.role === "admin" ? "Seller accounts" : "Sales history"
+          }
+          text={
+            auth.user?.role === "admin"
+              ? "Manage pharmacy seller accounts"
+              : "Review completed sales"
+          }
           tone="blue"
-          onClick={() => auth.user?.role === "admin" ? onNavigate("Add Seller") : onNavigate("Sold Drugs")}
+          onClick={() =>
+            auth.user?.role === "admin"
+              ? onNavigate("Seller Management")
+              : onNavigate("Sold Drugs")
+          }
         />
         <QuickAction
           icon={Boxes}
