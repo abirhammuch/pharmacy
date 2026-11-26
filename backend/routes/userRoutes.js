@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  changeAdminPassword,
   createSeller,
   deleteSeller,
   getSellers,
@@ -18,6 +19,7 @@ userRoutes.post("/register", authenticate, registerUser);
 userRoutes.post("/login", loginUser);
 userRoutes.post("/admin/register", registerAdminUser);
 userRoutes.post("/admin", loginAdmin);
+userRoutes.patch("/me/password", authenticate, changeAdminPassword);
 userRoutes.get("/sellers", authenticate, getSellers);
 userRoutes.post("/sellers", authenticate, createSeller);
 userRoutes.put("/sellers/:id", authenticate, updateSeller);

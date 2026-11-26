@@ -254,6 +254,51 @@ export async function deleteSeller(req, res, next) {
   }
 }
 
+export async function changeAdminPassword(req, res, next) {
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+
+  const { currentPassword, newPassword } = req.body ?? {};
+  if (
+    typeof currentPassword !== "string" ||
+    !currentPassword ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 6
+  ) {
+    return res.status(400).json({
+      message:
+        "Current password and a new password of at least 6 characters are required",
+    });
+  }
+
+  try {
+    const admin = await User.findOne({
+      _id: req.auth.sub,
+      role: "admin",
+    }).select("+password");
+    if (!admin) {
+      return res.status(404).json({ message: "Admin account not found" });
+    }
+    if (!(await admin.comparePassword(currentPassword))) {
+      return res.status(400).json({ message: "Current password is incorrect" });
+    }
+    if (await admin.comparePassword(newPassword)) {
+      return res
+        .status(400)
+        .json({
+          message: "New password must be different from the current password",
+        });
+    }
+
+    admin.password = newPassword;
+    await admin.save();
+    return res.json({ message: "Password updated successfully" });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export async function registerAdminUser(req, res, next) {
   const email = process.env.ADMIN_EMAIL?.trim();
   const password = process.env.ADMIN_PASSWORD;

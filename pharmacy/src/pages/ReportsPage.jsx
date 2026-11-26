@@ -30,6 +30,7 @@ const reportDate = new Date();
 function ReportsPage() {
   const { auth } = useContext(AppContext);
   const [period, setPeriod] = useState("This month");
+  const [sellerFilter, setSellerFilter] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [drugs, setDrugs] = useState([]);
@@ -51,7 +52,7 @@ function ReportsPage() {
         const headers = { Authorization: `Bearer ${token}` };
         const [medicineResponse, salesResponse] = await Promise.all([
           fetch("http://localhost:5000/api/medicines", { headers }),
-          fetch("http://localhost:5000/api/sales", { headers }),
+          fetch("http://localhost:5000/api/sales?all=true", { headers }),
         ]);
         const [medicineData, salesData] = await Promise.all([
           medicineResponse.json(),
@@ -83,15 +84,41 @@ function ReportsPage() {
     loadReportData();
   }, [auth.user?.role]);
 
+  const sellers = useMemo(() => {
+    const uniqueSellers = new Map();
+    sales.forEach((sale) => {
+      const id = sale.soldBy?._id || "unknown";
+      uniqueSellers.set(id, sale.soldBy?.name || "Unknown seller");
+    });
+    return [...uniqueSellers.entries()].sort((a, b) =>
+      a[1].localeCompare(b[1]),
+    );
+  }, [sales]);
+
   const filteredSales = useMemo(() => {
+    const weekStart = new Date(reportDate);
+    weekStart.setHours(0, 0, 0, 0);
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const nextWeekStart = new Date(weekStart);
+    nextWeekStart.setDate(nextWeekStart.getDate() + 7);
+
     return sales.filter((sale) => {
       const saleDate = new Date(sale.date);
       if (Number.isNaN(saleDate.getTime())) return false;
+      const saleSellerId = sale.soldBy?._id || "unknown";
+      if (sellerFilter !== "all" && saleSellerId !== sellerFilter) {
+        return false;
+      }
       if (period === "Today") {
         return saleDate.toDateString() === reportDate.toDateString();
       }
+      if (period === "This week") {
+        return saleDate >= weekStart && saleDate < nextWeekStart;
+      }
       if (period === "Custom range") {
-        const saleDay = saleDate.toISOString().slice(0, 10);
+        const saleDay = `${saleDate.getFullYear()}-${String(
+          saleDate.getMonth() + 1,
+        ).padStart(2, "0")}-${String(saleDate.getDate()).padStart(2, "0")}`;
         return (
           (!startDate || saleDay >= startDate) &&
           (!endDate || saleDay <= endDate)
@@ -116,7 +143,7 @@ function ReportsPage() {
         saleDate.getMonth() === reportDate.getMonth()
       );
     });
-  }, [sales, period, startDate, endDate]);
+  }, [sales, period, sellerFilter, startDate, endDate]);
 
   const soldUnits = filteredSales.reduce(
     (sum, sale) =>
@@ -129,7 +156,7 @@ function ReportsPage() {
   );
   useEffect(() => {
     setCurrentPage(1);
-  }, [period, startDate, endDate, sales]);
+  }, [period, sellerFilter, startDate, endDate, sales]);
 
   const soldItems = useMemo(
     () =>
@@ -139,7 +166,7 @@ function ReportsPage() {
           saleId: sale.saleId,
           saleIdKey: sale._id || sale.saleId,
           date: sale.date,
-          customer: sale.customer || "Walk-in customer",
+          soldBy: sale.soldBy?.name || "Unknown seller",
           paymentMethod: sale.paymentMethod,
           itemIndex: index,
         })),
@@ -229,7 +256,7 @@ function ReportsPage() {
     const headers = [
       "Sale ID",
       "Date",
-      "Customer",
+      "Sold By",
       "Payment Method",
       "Medicine",
       "Quantity",
@@ -240,7 +267,7 @@ function ReportsPage() {
       (sale.items || []).map((item) => [
         sale.saleId,
         sale.date,
-        sale.customer,
+        sale.soldBy?.name || "Unknown seller",
         sale.paymentMethod,
         item.name,
         item.quantity,
@@ -283,13 +310,28 @@ function ReportsPage() {
           <select
             value={period}
             onChange={(event) => setPeriod(event.target.value)}
+            aria-label="Filter sales by date"
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 outline-none focus:border-green-500"
           >
             <option>Today</option>
+            <option>This week</option>
             <option>This month</option>
             <option>Last month</option>
             <option>This year</option>
             <option>Custom range</option>
+          </select>
+          <select
+            value={sellerFilter}
+            onChange={(event) => setSellerFilter(event.target.value)}
+            aria-label="Filter sales by seller"
+            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 outline-none focus:border-green-500"
+          >
+            <option value="all">All sellers</option>
+            {sellers.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
           </select>
           {period === "Custom range" && (
             <>
@@ -483,7 +525,7 @@ function ReportsPage() {
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-3">Sale</th>
                   <th className="px-5 py-3">Date</th>
-                  <th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3">Sold by</th>
                   <th className="px-5 py-3">Medicine sold</th>
                   <th className="px-5 py-3">Quantity</th>
                   <th className="px-5 py-3">Payment</th>
@@ -502,7 +544,7 @@ function ReportsPage() {
                     <td className="px-5 py-4">
                       {new Date(item.date).toLocaleString()}
                     </td>
-                    <td className="px-5 py-4">{item.customer}</td>
+                    <td className="px-5 py-4">{item.soldBy}</td>
                     <td className="px-5 py-4 font-medium">{item.name}</td>
                     <td className="px-5 py-4">{item.quantity}</td>
                     <td className="px-5 py-4">{item.paymentMethod}</td>

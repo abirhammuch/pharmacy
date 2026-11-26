@@ -18,6 +18,7 @@ import AuthPage from "./pages/AuthPage";
 import SoldDrugsPage from "./pages/SoldDrugsPage";
 import ExpiryTrackerPage from "./pages/ExpiryTrackerPage";
 import ExpensesPage from "./pages/ExpensesPage";
+import SettingsPage from "./pages/SettingsPage";
 import { AppContext } from "./context/AppContext";
 
 const routeLabels = {
@@ -33,6 +34,7 @@ const routeLabels = {
   "/add-seller": "Seller Management",
   "/expiry-tracker": "Expiry Tracker",
   "/expenses": "Expenses",
+  "/settings": "Settings",
 };
 
 const routePaths = {
@@ -46,6 +48,7 @@ const routePaths = {
   "Seller Management": "/add-seller",
   "Expiry Tracker": "/expiry-tracker",
   Expenses: "/expenses",
+  Settings: "/settings",
 };
 
 function AppRoutes() {
@@ -176,6 +179,7 @@ function AppRoutes() {
           path="/expenses"
           element={<ExpensesPage />}
         />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/add-seller" element={<CustomersPage />} />
         <Route
           path="/customers"

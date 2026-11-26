@@ -63,6 +63,8 @@ function ExpensesPage() {
   const [editingExpense, setEditingExpense] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   const getToken = () =>
     localStorage.getItem(
@@ -123,6 +125,14 @@ function ExpensesPage() {
     });
   }, [expenses, search, category, period]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredExpenses.length / pageSize));
+  const visiblePage = Math.min(currentPage, totalPages);
+  const pageStart = (visiblePage - 1) * pageSize;
+  const paginatedExpenses = filteredExpenses.slice(
+    pageStart,
+    pageStart + pageSize,
+  );
+
   const total = filteredExpenses.reduce(
     (sum, expense) => sum + Number(expense.amount || 0),
     0,
@@ -179,6 +189,7 @@ function ExpensesPage() {
           ? current.map((item) => (item._id === data._id ? data : item))
           : [data, ...current],
       );
+      setCurrentPage(1);
       setShowForm(false);
       setEditingExpense(null);
       formElement.reset();
@@ -217,6 +228,7 @@ function ExpensesPage() {
       setExpenses((current) =>
         current.filter((item) => item._id !== expense._id),
       );
+      setCurrentPage(1);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -336,14 +348,20 @@ function ExpensesPage() {
             <input
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Search description..."
               className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
             />
           </div>
           <select
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
+            onChange={(event) => {
+              setCategory(event.target.value);
+              setCurrentPage(1);
+            }}
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none"
           >
             <option>All categories</option>
@@ -353,7 +371,10 @@ function ExpensesPage() {
           </select>
           <select
             value={period}
-            onChange={(event) => setPeriod(event.target.value)}
+            onChange={(event) => {
+              setPeriod(event.target.value);
+              setCurrentPage(1);
+            }}
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none"
           >
             <option>Today</option>
@@ -383,7 +404,7 @@ function ExpensesPage() {
                   </td>
                 </tr>
               ) : filteredExpenses.length > 0 ? (
-                filteredExpenses.map((expense) => {
+                paginatedExpenses.map((expense) => {
                   const Icon = categoryIcons[expense.category] || ReceiptText;
                   return (
                     <tr key={expense._id} className="hover:bg-slate-50/70">
@@ -454,6 +475,40 @@ function ExpensesPage() {
             </tbody>
           </table>
         </div>
+        {filteredExpenses.length > 0 && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-slate-500">
+              Showing {pageStart + 1}-
+              {Math.min(pageStart + pageSize, filteredExpenses.length)} of{" "}
+              {filteredExpenses.length} expenses
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((page) => Math.max(1, page - 1))
+                }
+                disabled={visiblePage === 1 || loading}
+                className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <span className="min-w-20 text-center text-xs font-semibold text-slate-500">
+                Page {visiblePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((page) => Math.min(totalPages, page + 1))
+                }
+                disabled={visiblePage >= totalPages || loading}
+                className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {showForm && (

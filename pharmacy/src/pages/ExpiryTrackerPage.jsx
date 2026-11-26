@@ -57,6 +57,8 @@ function ExpiryTrackerPage({ onNavigate }) {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All items");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   useEffect(() => {
     const loadMedicines = async () => {
@@ -136,6 +138,14 @@ function ExpiryTrackerPage({ onNavigate }) {
         return new Date(left.expiryDate) - new Date(right.expiryDate);
       });
   }, [records, search, filter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const visiblePage = Math.min(currentPage, totalPages);
+  const pageStart = (visiblePage - 1) * pageSize;
+  const paginatedRecords = filteredRecords.slice(
+    pageStart,
+    pageStart + pageSize,
+  );
 
   const exportRecords = () => {
     const headers = [
@@ -252,14 +262,20 @@ function ExpiryTrackerPage({ onNavigate }) {
             <input
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Search medicine or batch..."
               className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
             />
           </div>
           <select
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => {
+              setFilter(event.target.value);
+              setCurrentPage(1);
+            }}
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
           >
             <option>All items</option>
@@ -291,7 +307,7 @@ function ExpiryTrackerPage({ onNavigate }) {
                   </td>
                 </tr>
               ) : filteredRecords.length > 0 ? (
-                filteredRecords.map((record) => (
+                paginatedRecords.map((record) => (
                   <tr key={record._id || record.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-4">
                       <button
@@ -358,6 +374,40 @@ function ExpiryTrackerPage({ onNavigate }) {
             </tbody>
           </table>
         </div>
+        {filteredRecords.length > 0 && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-slate-500">
+              Showing {pageStart + 1}-
+              {Math.min(pageStart + pageSize, filteredRecords.length)} of{" "}
+              {filteredRecords.length} medicines
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((page) => Math.max(1, page - 1))
+                }
+                disabled={visiblePage === 1 || loading}
+                className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <span className="min-w-20 text-center text-xs font-semibold text-slate-500">
+                Page {visiblePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((page) => Math.min(totalPages, page + 1))
+                }
+                disabled={visiblePage >= totalPages || loading}
+                className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
