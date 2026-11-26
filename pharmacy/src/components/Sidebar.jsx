@@ -9,6 +9,7 @@ import {
   Users,
   CalendarClock,
   WalletCards,
+  Pill,
 } from "lucide-react";
 import { useContext } from "react";
 import { AppContext } from "../context/AppContext";
@@ -16,6 +17,7 @@ import { AppContext } from "../context/AppContext";
 const navigation = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Inventory", icon: Boxes },
+  { label: "Drugs", icon: Pill },
   { label: "Purchase", icon: PackagePlus },
   { label: "Sell Medicine", icon: ShoppingCart },
   { label: "Sold Drugs", icon: ReceiptText },
@@ -33,6 +35,7 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
           [
             "Dashboard",
             "Inventory",
+            "Drugs",
             "Sell Medicine",
             "Sold Drugs",
             "Expiry Tracker",

@@ -44,6 +44,8 @@ function AddMedicinePage() {
   const [purchaseSearch, setPurchaseSearch] = useState("");
   const [purchaseCategory, setPurchaseCategory] = useState("All categories");
   const [purchaseStatus, setPurchaseStatus] = useState("All statuses");
+  const [purchaseStartDate, setPurchaseStartDate] = useState("");
+  const [purchaseEndDate, setPurchaseEndDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const formRef = useRef(null);
   const pageSize = 10;
@@ -129,6 +131,8 @@ function AddMedicinePage() {
       setPurchaseSearch("");
       setPurchaseCategory("All categories");
       setPurchaseStatus("All statuses");
+      setPurchaseStartDate("");
+      setPurchaseEndDate("");
       setCurrentPage(1);
       setShowPurchaseForm(false);
       window.dispatchEvent(new CustomEvent("pharmacy:inventory-changed"));
@@ -150,7 +154,22 @@ function AddMedicinePage() {
       medicine.category === purchaseCategory;
     const matchesStatus =
       purchaseStatus === "All statuses" || medicine.status === purchaseStatus;
-    return matchesSearch && matchesCategory && matchesStatus;
+    const recordedDate = medicine.createdAt ? new Date(medicine.createdAt) : null;
+    const matchesStartDate =
+      !purchaseStartDate ||
+      (recordedDate &&
+        recordedDate >= new Date(`${purchaseStartDate}T00:00:00`));
+    const matchesEndDate =
+      !purchaseEndDate ||
+      (recordedDate &&
+        recordedDate <= new Date(`${purchaseEndDate}T23:59:59.999`));
+    return (
+      matchesSearch &&
+      matchesCategory &&
+      matchesStatus &&
+      matchesStartDate &&
+      matchesEndDate
+    );
   });
   const purchaseCategories = [
     ...new Set(purchases.map((medicine) => medicine.category).filter(Boolean)),
@@ -173,6 +192,7 @@ function AddMedicinePage() {
       "Category",
       "Batch",
       "Supplier",
+      "Recorded Date",
       "Quantity",
       "Unit",
       "Purchase Price",
@@ -187,6 +207,9 @@ function AddMedicinePage() {
       medicine.category,
       medicine.batchNumber,
       medicine.supplier,
+      medicine.createdAt
+        ? new Date(medicine.createdAt).toLocaleDateString()
+        : "",
       medicine.quantity,
       medicine.unit,
       medicine.purchasePrice,
@@ -325,6 +348,34 @@ function AddMedicinePage() {
                   <option>Low Stock</option>
                   <option>Out of Stock</option>
                 </select>
+                <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+                  From
+                  <input
+                    type="date"
+                    aria-label="Purchase start date"
+                    value={purchaseStartDate}
+                    max={purchaseEndDate || undefined}
+                    onChange={(event) => {
+                      setPurchaseStartDate(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="min-w-0 bg-transparent text-sm text-slate-700 outline-none"
+                  />
+                </label>
+                <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+                  To
+                  <input
+                    type="date"
+                    aria-label="Purchase end date"
+                    value={purchaseEndDate}
+                    min={purchaseStartDate || undefined}
+                    onChange={(event) => {
+                      setPurchaseEndDate(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="min-w-0 bg-transparent text-sm text-slate-700 outline-none"
+                  />
+                </label>
                 <button
                   type="button"
                   onClick={exportPurchases}
@@ -337,12 +388,13 @@ function AddMedicinePage() {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left">
+              <table className="w-full min-w-[1020px] text-left">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Medicine</th>
                     <th className="px-5 py-3 font-semibold">Batch</th>
                     <th className="px-5 py-3 font-semibold">Supplier</th>
+                    <th className="px-5 py-3 font-semibold">Recorded date</th>
                     <th className="px-5 py-3 font-semibold">Quantity</th>
                     <th className="px-5 py-3 font-semibold">Purchase price</th>
                     <th className="px-5 py-3 font-semibold">Expiry date</th>
@@ -351,13 +403,13 @@ function AddMedicinePage() {
                 <tbody className="divide-y divide-slate-100">
                   {loadingPurchases ? (
                     <tr>
-                      <td colSpan="6" className="px-5 py-14 text-center text-sm text-slate-500">
+                      <td colSpan="7" className="px-5 py-14 text-center text-sm text-slate-500">
                         Loading purchased drugs...
                       </td>
                     </tr>
                   ) : purchaseError ? (
                     <tr>
-                      <td colSpan="6" className="px-5 py-14 text-center text-sm text-slate-500">
+                      <td colSpan="7" className="px-5 py-14 text-center text-sm text-slate-500">
                         Purchased drugs could not be loaded.
                       </td>
                     </tr>
@@ -377,6 +429,11 @@ function AddMedicinePage() {
                           {medicine.supplier || "—"}
                         </td>
                         <td className="px-5 py-4 text-sm text-slate-700">
+                          {medicine.createdAt
+                            ? new Date(medicine.createdAt).toLocaleDateString()
+                            : "—"}
+                        </td>
+                        <td className="px-5 py-4 text-sm text-slate-700">
                           {medicine.quantity} {medicine.unit}
                         </td>
                         <td className="px-5 py-4 text-sm font-semibold text-slate-900">
@@ -391,7 +448,7 @@ function AddMedicinePage() {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="6" className="px-5 py-14 text-center">
+                      <td colSpan="7" className="px-5 py-14 text-center">
                         <Boxes className="mx-auto text-slate-300" size={28} />
                         <p className="mt-3 text-sm font-semibold text-slate-700">
                           {purchases.length === 0

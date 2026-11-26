@@ -20,7 +20,11 @@ const statusStyles = {
   "Out of Stock": "bg-rose-50 text-rose-700 ring-rose-600/10",
 };
 
-function InventoryPage({ onNavigate }) {
+function InventoryPage({
+  onNavigate,
+  title = "Inventory",
+  showOutOfStock = false,
+}) {
   const { auth } = useContext(AppContext);
   const [drugs, setDrugs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -44,7 +48,12 @@ function InventoryPage({ onNavigate }) {
           throw new Error(data.message || "Unable to load inventory.");
         }
 
-        setDrugs(Array.isArray(data) ? data : []);
+        const medicines = Array.isArray(data) ? data : [];
+        setDrugs(
+          showOutOfStock
+            ? medicines
+            : medicines.filter((drug) => Number(drug.quantity) > 0),
+        );
       } catch (requestError) {
         setError(
           requestError.message === "Failed to fetch"
@@ -57,7 +66,7 @@ function InventoryPage({ onNavigate }) {
     };
 
     loadInventory();
-  }, [auth.user?.role]);
+  }, [auth.user?.role, showOutOfStock]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All categories");
   const [status, setStatus] = useState("All statuses");
@@ -184,7 +193,11 @@ function InventoryPage({ onNavigate }) {
       if (!response.ok)
         throw new Error(data.message || "Unable to update medicine.");
       setDrugs((current) =>
-        current.map((drug) => (drug._id === data._id ? data : drug)),
+        current
+          .map((drug) => (drug._id === data._id ? data : drug))
+          .filter(
+            (drug) => showOutOfStock || Number(drug.quantity) > 0,
+          ),
       );
       setEditingDrug(null);
     } catch (requestError) {
@@ -235,7 +248,7 @@ function InventoryPage({ onNavigate }) {
             Pharmacy management
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
-            Inventory
+            {title}
           </h1>
         </div>
         <button
@@ -248,7 +261,11 @@ function InventoryPage({ onNavigate }) {
         </button>
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        className={`mb-6 grid gap-4 sm:grid-cols-2 ${
+          showOutOfStock ? "xl:grid-cols-4" : "xl:grid-cols-3"
+        }`}
+      >
         <SummaryCard
           icon={Boxes}
           label="Total medicines"
@@ -267,12 +284,14 @@ function InventoryPage({ onNavigate }) {
           value={summary.low}
           tone="amber"
         />
-        <SummaryCard
-          icon={AlertTriangle}
-          label="Out of stock"
-          value={summary.out}
-          tone="red"
-        />
+        {showOutOfStock && (
+          <SummaryCard
+            icon={AlertTriangle}
+            label="Out of stock"
+            value={summary.out}
+            tone="red"
+          />
+        )}
       </div>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -299,12 +318,16 @@ function InventoryPage({ onNavigate }) {
             <FilterSelect
               value={status}
               onChange={setStatus}
-              options={[
-                "All statuses",
-                "In Stock",
-                "Low Stock",
-                "Out of Stock",
-              ]}
+              options={
+                showOutOfStock
+                  ? [
+                      "All statuses",
+                      "In Stock",
+                      "Low Stock",
+                      "Out of Stock",
+                    ]
+                  : ["All statuses", "In Stock", "Low Stock"]
+              }
             />
             <button
               type="button"

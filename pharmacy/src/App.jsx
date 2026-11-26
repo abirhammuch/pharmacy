@@ -25,6 +25,7 @@ const routeLabels = {
   "/admin": "Dashboard",
   "/dashboard": "Dashboard",
   "/inventory": "Inventory",
+  "/drugs": "Drugs",
   "/add-medicine": "Purchase",
   "/reports": "Reports",
   "/sell-medicine": "Sell Medicine",
@@ -37,6 +38,7 @@ const routeLabels = {
 const routePaths = {
   Dashboard: "/dashboard",
   Inventory: "/inventory",
+  Drugs: "/drugs",
   Purchase: "/add-medicine",
   Reports: "/reports",
   "Sell Medicine": "/sell-medicine",
@@ -142,6 +144,16 @@ function AppRoutes() {
         <Route
           path="/inventory"
           element={<InventoryPage onNavigate={navigateToPage} />}
+        />
+        <Route
+          path="/drugs"
+          element={
+            <InventoryPage
+              onNavigate={navigateToPage}
+              title="Drugs"
+              showOutOfStock
+            />
+          }
         />
         <Route
           path="/add-medicine"
