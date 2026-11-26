@@ -20,7 +20,6 @@ function SellMedicinePage({ onNavigate }) {
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState([]);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [amountReceived, setAmountReceived] = useState("");
   const [success, setSuccess] = useState("");
   const [recentSales, setRecentSales] = useState([]);
 
@@ -85,15 +84,6 @@ function SellMedicinePage({ onNavigate }) {
       !Number.isFinite(Number(item.salePrice)) ||
       Number(item.salePrice) < 0,
   );
-  const numericAmountReceived = Number(amountReceived);
-  const hasInvalidPaymentAmount =
-    amountReceived === "" ||
-    !Number.isFinite(numericAmountReceived) ||
-    numericAmountReceived < 0 ||
-    (paymentMethod === "Credit"
-      ? numericAmountReceived > total
-      : numericAmountReceived < total);
-
   const addToCart = (drug) => {
     setSuccess("");
     setCart((current) => {
@@ -152,13 +142,9 @@ function SellMedicinePage({ onNavigate }) {
       setSaleError("Enter a valid unit price for each medicine.");
       return;
     }
-    if (hasInvalidPaymentAmount) {
-      setSaleError("Amount paid must cover the sale total.");
-      return;
-    }
-
     setSaleError("");
     setProcessing(true);
+    const amountReceived = paymentMethod === "Credit" ? 0 : total;
 
     try {
       const tokenKey = auth.user?.role === "admin" ? "admintokn" : "sellertokn";
@@ -171,7 +157,7 @@ function SellMedicinePage({ onNavigate }) {
         },
         body: JSON.stringify({
           paymentMethod,
-          amountReceived: numericAmountReceived,
+          amountReceived,
           items: cart.map((item) => ({
             medicineId: item.id,
             quantity: item.quantity,
@@ -196,7 +182,6 @@ function SellMedicinePage({ onNavigate }) {
 
       setRecentSales((current) => [sale, ...current]);
       setCart([]);
-      setAmountReceived("");
       setSuccess(`${sale.saleId} recorded successfully`);
     } catch (requestError) {
       setSaleError(requestError.message);
@@ -374,13 +359,7 @@ function SellMedicinePage({ onNavigate }) {
               Payment type
               <select
                 value={paymentMethod}
-                onChange={(event) => {
-                  const nextPaymentMethod = event.target.value;
-                  setPaymentMethod(nextPaymentMethod);
-                  if (nextPaymentMethod === "Credit" && amountReceived === "") {
-                    setAmountReceived("0");
-                  }
-                }}
+                onChange={(event) => setPaymentMethod(event.target.value)}
                 className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-green-500"
               >
                 <option>Telebirr</option>
@@ -389,45 +368,17 @@ function SellMedicinePage({ onNavigate }) {
                 <option>Mobile Banking</option>
               </select>
             </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Amount paid (ETB)
-              <input
-                type="number"
-                min={paymentMethod === "Credit" ? 0 : total}
-                max={paymentMethod === "Credit" ? total : undefined}
-                step="0.01"
-                value={amountReceived}
-                onChange={(event) => setAmountReceived(event.target.value)}
-                placeholder={
-                  paymentMethod === "Credit" ? "0 or partial amount" : ""
-                }
-                aria-label="Amount paid in ETB"
-                className="mt-2 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-green-500"
-              />
-            </label>
             <div className="flex items-center justify-between border-t border-slate-100 pt-4">
               <span className="text-sm font-medium text-slate-600">Total</span>
               <span className="text-xl font-bold text-slate-900">
                 ETB {total.toLocaleString()}
               </span>
             </div>
-            {paymentMethod === "Credit" &&
-              amountReceived !== "" &&
-              Number.isFinite(numericAmountReceived) &&
-              numericAmountReceived < total && (
+            {paymentMethod === "Credit" && cart.length > 0 && (
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium text-slate-600">Balance due</span>
                 <span className="font-semibold text-slate-900">
-                  ETB{" "}
-                  {Math.max(0, total - numericAmountReceived).toLocaleString()}
-                </span>
-              </div>
-            )}
-            {numericAmountReceived > total && (
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-slate-600">Change</span>
-                <span className="font-semibold text-slate-900">
-                  ETB {(numericAmountReceived - total).toLocaleString()}
+                  ETB {total.toLocaleString()}
                 </span>
               </div>
             )}
@@ -437,7 +388,6 @@ function SellMedicinePage({ onNavigate }) {
               disabled={
                 cart.length === 0 ||
                 hasInvalidSalePrice ||
-                hasInvalidPaymentAmount ||
                 processing ||
                 loading
               }
@@ -502,10 +452,6 @@ function SellMedicinePage({ onNavigate }) {
                 <div className="text-left sm:text-right">
                   <p className="font-bold text-slate-900">
                     ETB {Number(sale.total).toLocaleString()}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Paid ETB{" "}
-                    {Number(sale.amountReceived ?? sale.total).toLocaleString()}
                   </p>
                   {Number(sale.balanceDue || 0) > 0 && (
                     <p className="mt-1 text-xs font-medium text-amber-700">
