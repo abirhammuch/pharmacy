@@ -12,6 +12,16 @@ import {
 import { AppContext } from "../context/AppContext";
 import { apiUrl } from "../lib/api";
 
+async function readJsonResponse(response) {
+  try {
+    return await response.json();
+  } catch {
+    throw new Error(
+      `The server returned an invalid response (HTTP ${response.status}).`,
+    );
+  }
+}
+
 function SellMedicinePage({ onNavigate }) {
   const { auth } = useContext(AppContext);
   const [drugs, setDrugs] = useState([]);
@@ -39,8 +49,8 @@ function SellMedicinePage({ onNavigate }) {
           fetch(apiUrl("/sales"), { headers }),
         ]);
         const [inventoryData, salesData] = await Promise.all([
-          inventoryResponse.json(),
-          salesResponse.json(),
+          readJsonResponse(inventoryResponse),
+          readJsonResponse(salesResponse),
         ]);
 
         if (!inventoryResponse.ok)
@@ -176,25 +186,37 @@ function SellMedicinePage({ onNavigate }) {
         },
         body: JSON.stringify(salePayload),
       });
-      const sale = await response.json();
+      const sale = await readJsonResponse(response);
 
       if (!response.ok) {
         throw new Error(sale.message || "Unable to complete sale.");
       }
 
-      const inventoryResponse = await fetch(
-        apiUrl("/medicines"),
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-      const inventoryData = await inventoryResponse.json();
-      if (inventoryResponse.ok) setDrugs(inventoryData);
+      if (!sale || typeof sale.saleId !== "string") {
+        throw new Error("The server returned an invalid sale confirmation.");
+      }
 
       setRecentSales((current) => [sale, ...current]);
       setCart([]);
       localStorage.removeItem("pharmacyPendingSale");
       setSuccess(`${sale.saleId} recorded successfully`);
+
+      try {
+        const inventoryResponse = await fetch(apiUrl("/medicines"), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const inventoryData = await readJsonResponse(inventoryResponse);
+        if (!inventoryResponse.ok) {
+          throw new Error(
+            inventoryData.message || "Unable to refresh inventory.",
+          );
+        }
+        if (Array.isArray(inventoryData)) setDrugs(inventoryData);
+      } catch {
+        setSaleError(
+          "Sale recorded successfully, but inventory could not be refreshed. Reload the page to see current stock.",
+        );
+      }
     } catch (requestError) {
       setSaleError(requestError.message);
     } finally {

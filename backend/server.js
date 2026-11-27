@@ -108,6 +108,34 @@ export function createApp({
     });
   }
 
+  app.use((error, req, res, next) => {
+    if (res.headersSent) {
+      return next(error);
+    }
+
+    const requestedStatus = Number(error.statusCode || error.status);
+    const statusCode =
+      Number.isInteger(requestedStatus) &&
+      requestedStatus >= 400 &&
+      requestedStatus < 500
+        ? requestedStatus
+        : 500;
+    const message =
+      error.type === "entity.parse.failed"
+        ? "Request body must contain valid JSON"
+        : statusCode === 413
+          ? "Request body is too large"
+          : "The request could not be completed";
+
+    console.error("Unhandled API request error:", {
+      method: req.method,
+      path: req.path,
+      statusCode,
+      errorName: error.name,
+    });
+    return res.status(statusCode).json({ message });
+  });
+
   return app;
 }
 

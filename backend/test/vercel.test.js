@@ -63,6 +63,23 @@ test("Vercel API app allows deployed frontend login and sale preflight headers",
   );
 });
 
+test("Vercel API app returns JSON for invalid request bodies", async () => {
+  const response = await fetch(`${baseUrl}/api/sales`, {
+    method: "POST",
+    headers: {
+      Origin: "https://pharmacymgt-nine.vercel.app",
+      "Content-Type": "application/json",
+    },
+    body: "{invalid",
+  });
+
+  assert.equal(response.status, 400);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  assert.deepEqual(await response.json(), {
+    message: "Request body must contain valid JSON",
+  });
+});
+
 test("Vercel API app applies CORS to login responses", async () => {
   const response = await fetch(`${baseUrl}/api/users/login`, {
     method: "POST",
