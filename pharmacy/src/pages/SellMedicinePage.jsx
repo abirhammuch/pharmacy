@@ -128,12 +128,32 @@ function SellMedicinePage({ onNavigate }) {
     );
   };
 
+  const changeSellingPrice = (drugId, value) => {
+    setCart((current) =>
+      current.map((item) =>
+        item.id === drugId
+          ? { ...item, sellingPrice: value }
+          : item,
+      ),
+    );
+  };
+
   const removeFromCart = (drugId) => {
     setCart((current) => current.filter((item) => item.id !== drugId));
   };
 
   const completeSale = async () => {
     if (cart.length === 0) return;
+    const invalidPrice = cart.find((item) => {
+      const price = Number(item.sellingPrice);
+      return !Number.isFinite(price) || price < 0;
+    });
+    if (invalidPrice) {
+      const message = `Enter a valid selling price for ${invalidPrice.name}.`;
+      setSaleError(message);
+      showToast("error", message);
+      return;
+    }
     setSaleError("");
     setProcessing(true);
     const salePayload = {
@@ -141,6 +161,7 @@ function SellMedicinePage({ onNavigate }) {
       items: cart.map((item) => ({
         medicineId: item.id,
         quantity: item.quantity,
+        sellingPrice: Number(item.sellingPrice),
       })),
     };
     const signature = JSON.stringify(salePayload);
@@ -337,9 +358,21 @@ function SellMedicinePage({ onNavigate }) {
                     <p className="truncate text-sm font-semibold text-slate-900">
                       {item.name}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      ETB {Number(item.sellingPrice).toLocaleString()} per unit
-                    </p>
+                    <label className="mt-2 flex items-center gap-1 text-xs font-medium text-slate-500">
+                      Selling price
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.sellingPrice}
+                        onChange={(event) =>
+                          changeSellingPrice(item.id, event.target.value)
+                        }
+                        aria-label={`Selling price for ${item.name}`}
+                        className="h-8 w-24 rounded-md border border-slate-200 px-2 text-sm font-semibold text-slate-900 outline-none focus:border-green-500"
+                      />
+                      ETB
+                    </label>
                   </div>
                   <div className="flex items-center rounded-lg border border-slate-200">
                     <button

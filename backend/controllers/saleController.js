@@ -129,13 +129,17 @@ export async function createSale(req, res, next) {
             );
           }
 
-          const price = Number(medicine.sellingPrice);
-          if (!Number.isFinite(price) || price < 0) {
+          const enteredPrice =
+            Object.hasOwn(item, "sellingPrice")
+              ? Number(item.sellingPrice)
+              : Number(medicine.sellingPrice);
+          if (!Number.isFinite(enteredPrice) || enteredPrice < 0) {
             throw Object.assign(
               new Error("Medicine has an invalid selling price"),
               { statusCode: 409 },
             );
           }
+          const price = enteredPrice;
           saleItems.push({
             medicine: medicine._id,
             medicineId: medicine._id.toString(),

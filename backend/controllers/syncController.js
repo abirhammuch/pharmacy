@@ -298,7 +298,10 @@ function validateSyncedSale(sale) {
       !Number.isFinite(item.price) ||
       item.price < 0 ||
       !Number.isFinite(item.subtotal) ||
-      item.subtotal < 0
+      item.subtotal < 0 ||
+      (item.purchaseCostAtSale != null &&
+        (!Number.isFinite(item.purchaseCostAtSale) ||
+          item.purchaseCostAtSale < 0))
     ) {
       return "Invalid sale item in synchronization payload";
     }
@@ -321,7 +324,9 @@ function sameSale(existing, incoming) {
       (item, index) =>
         String(item.medicineId) === String(incoming.items[index].medicineId) &&
         item.quantity === incoming.items[index].quantity &&
-        money(item.price) === money(incoming.items[index].price),
+        money(item.price) === money(incoming.items[index].price) &&
+        money(item.purchaseCostAtSale || 0) ===
+          money(incoming.items[index].purchaseCostAtSale || 0),
     )
   );
 }
@@ -386,12 +391,6 @@ export async function applySyncedSale(req, res, next) {
               syncCode: "MEDICINE_MISSING",
             });
           }
-          if (money(medicine.sellingPrice) !== money(item.price)) {
-            throw Object.assign(
-              new Error(`Selling price changed for ${medicine.name}`),
-              { syncCode: "PRICE_CHANGED" },
-            );
-          }
           if (medicine.quantity < item.quantity) {
             throw Object.assign(
               new Error(`Insufficient cloud stock for ${medicine.name}`),
@@ -403,8 +402,13 @@ export async function applySyncedSale(req, res, next) {
             medicineId: medicine._id.toString(),
             name: medicine.name,
             quantity: item.quantity,
-            price: money(medicine.sellingPrice),
-            subtotal: money(medicine.sellingPrice * item.quantity),
+            price: money(item.price),
+            subtotal: money(item.price * item.quantity),
+            purchaseCostAtSale: money(
+              item.purchaseCostAtSale != null
+                ? item.purchaseCostAtSale
+                : medicine.purchasePrice,
+            ),
           });
         }
 
