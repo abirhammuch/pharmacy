@@ -1,0 +1,10 @@
+backend/.env
+backend/.env.*
+!backend/.env.example
+!backend/.env.*.example
+pharmacy/.env
+pharmacy/.env.*
+!pharmacy/.env.desktop
+!pharmacy/.env.*.example
+/pharmacy/release*/
+.vercel

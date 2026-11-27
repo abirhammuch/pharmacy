@@ -31,7 +31,9 @@ const Sidebar = ({ isOpen, onClose, activePage, onNavigate }) => {
   const { auth } = useContext(AppContext);
   const visibleNavigation =
     auth.user?.role === "seller"
-      ? navigation.filter(({ label }) => label === "Sell Medicine")
+      ? navigation.filter(({ label }) =>
+          ["Dashboard", "Sell Medicine", "Sold Drugs"].includes(label),
+        )
       : navigation;
 
   return (

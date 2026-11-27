@@ -16,6 +16,7 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 const categories = [
   "Rent",
@@ -75,7 +76,7 @@ function ExpensesPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("http://localhost:5000/api/expenses", {
+      const response = await fetch(apiUrl("/expenses"), {
         headers: { Authorization: `Bearer ${getToken()}` },
       });
       const data = await readJsonResponse(response);
@@ -162,8 +163,8 @@ function ExpensesPage() {
     try {
       const response = await fetch(
         editingExpense
-          ? `http://localhost:5000/api/expenses/${editingExpense._id}`
-          : "http://localhost:5000/api/expenses",
+          ? apiUrl(`/expenses/${editingExpense._id}`)
+          : apiUrl("/expenses"),
         {
           method: editingExpense ? "PUT" : "POST",
           headers: {
@@ -215,7 +216,7 @@ function ExpensesPage() {
     setDeletingId(expense._id);
     try {
       const response = await fetch(
-        `http://localhost:5000/api/expenses/${expense._id}`,
+        apiUrl(`/expenses/${expense._id}`),
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${getToken()}` },
@@ -393,7 +394,11 @@ function ExpensesPage() {
                 <th className="px-5 py-3 font-semibold">Description</th>
                 <th className="px-5 py-3 font-semibold">Amount</th>
                 <th className="px-5 py-3 font-semibold">Month</th>
-                <th className="px-5 py-3 font-semibold"><span className="sr-only">Actions</span></th>
+                <th
+                  scope="col"
+                  aria-label="Actions"
+                  className="px-5 py-3 font-semibold"
+                />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

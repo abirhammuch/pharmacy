@@ -22,14 +22,26 @@ export default async function authenticate(req, res, next) {
   }
 
   try {
-    const user = await User.findById(claims.sub).select("role active");
+    const user = await User.findById(claims.sub).select(
+      "role active offlineAuthorizedUntil",
+    );
     if (!user) {
       return res.status(401).json({ message: "Account is no longer available" });
     }
-    if (user.role === "seller" && user.active === false) {
+    if (user.active === false) {
       return res
         .status(403)
-        .json({ message: "Seller account is temporarily restricted" });
+        .json({ message: "This account is temporarily restricted" });
+    }
+    if (
+      req.app.locals.syncMode === "desktop" &&
+      (!user.offlineAuthorizedUntil ||
+        user.offlineAuthorizedUntil.getTime() <= Date.now())
+    ) {
+      return res.status(401).json({
+        message:
+          "Offline authorization expired. Sign in with your hosted account while online.",
+      });
     }
     req.auth = { ...claims, role: user.role };
     return next();

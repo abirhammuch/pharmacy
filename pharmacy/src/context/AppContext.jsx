@@ -1,8 +1,23 @@
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 
 export const AppContext = createContext(null);
 
+function getTokenExpiration(token) {
+  try {
+    const encodedPayload = token.split(".")[1];
+    const normalizedPayload = encodedPayload
+      .replace(/-/g, "+")
+      .replace(/_/g, "/")
+      .padEnd(Math.ceil(encodedPayload.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(normalizedPayload));
+    return Number.isFinite(payload.exp) ? payload.exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function AppContextProvider({ children }) {
+  const [authWarning, setAuthWarning] = useState("");
   const [auth, setAuth] = useState(() => {
     const savedUser = localStorage.getItem("pharmacyUser");
     let user = null;
@@ -18,13 +33,16 @@ export function AppContextProvider({ children }) {
     const tokenKey = user?.role === "admin" ? "admintokn" : "sellertokn";
     const token = user ? localStorage.getItem(tokenKey) : null;
 
-    if (!token) {
+    if (!token || getTokenExpiration(token) <= Date.now()) {
       localStorage.removeItem("pharmacyUser");
+      localStorage.removeItem("admintokn");
+      localStorage.removeItem("sellertokn");
     }
 
     localStorage.removeItem("pharmacyToken");
 
-    return { token: token || null, user: token ? user : null };
+    const validToken = token && getTokenExpiration(token) > Date.now();
+    return { token: validToken ? token : null, user: validToken ? user : null };
   });
   const userLogin = Boolean(auth.token);
 
@@ -34,6 +52,7 @@ export function AppContextProvider({ children }) {
     localStorage.setItem("pharmacyUser", JSON.stringify(data.user));
     localStorage.removeItem("pharmacyToken");
     setAuth({ token: data.token, user: data.user });
+    setAuthWarning(data.syncWarning || "");
   };
 
   const logout = () => {
@@ -42,7 +61,23 @@ export function AppContextProvider({ children }) {
     localStorage.removeItem("pharmacyUser");
     localStorage.removeItem("pharmacyToken");
     setAuth({ token: null, user: null });
+    setAuthWarning("");
   };
+
+  useEffect(() => {
+    if (!auth.token) return undefined;
+    const expiresAt = getTokenExpiration(auth.token);
+    const timeout = setTimeout(
+      () => {
+        localStorage.removeItem("admintokn");
+        localStorage.removeItem("sellertokn");
+        localStorage.removeItem("pharmacyUser");
+        setAuth({ token: null, user: null });
+      },
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timeout);
+  }, [auth.token, setAuth]);
 
   const currency = "ETB";
   const language = "en";
@@ -51,6 +86,7 @@ export function AppContextProvider({ children }) {
     language,
     userLogin,
     auth,
+    authWarning,
     login,
     logout,
   };

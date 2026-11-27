@@ -22,3 +22,15 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+# Electron build outputs
+release/
+release-verified/
+dist-electron/
+pharmacy/release/
+pharmacy/release-verified/
+
+
+.env
+.env.*
+!.env.example
+!.env.production.example

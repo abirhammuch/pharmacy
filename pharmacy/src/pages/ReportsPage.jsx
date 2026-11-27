@@ -12,6 +12,7 @@ import {
   ShoppingCart,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 const exportTimestamp = () => {
   const now = new Date();
@@ -51,8 +52,8 @@ function ReportsPage() {
         const token = localStorage.getItem(tokenKey);
         const headers = { Authorization: `Bearer ${token}` };
         const [medicineResponse, salesResponse] = await Promise.all([
-          fetch("http://localhost:5000/api/medicines", { headers }),
-          fetch("http://localhost:5000/api/sales?all=true", { headers }),
+          fetch(apiUrl("/medicines"), { headers }),
+          fetch(apiUrl("/sales?all=true"), { headers }),
         ]);
         const [medicineData, salesData] = await Promise.all([
           medicineResponse.json(),

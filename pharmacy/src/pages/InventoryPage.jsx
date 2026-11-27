@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 const statusStyles = {
   "In Stock": "bg-emerald-50 text-emerald-700 ring-emerald-600/10",
@@ -68,7 +69,7 @@ function InventoryPage({
         const tokenKey =
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
-        const response = await fetch("http://localhost:5000/api/medicines", {
+        const response = await fetch(apiUrl("/medicines"), {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();
@@ -219,7 +220,7 @@ function InventoryPage({
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/medicines/${editingDrug._id}`,
+        apiUrl(`/medicines/${editingDrug._id}`),
         {
           method: "PATCH",
           headers: {
@@ -253,7 +254,7 @@ function InventoryPage({
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/medicines/${deletingDrug._id}`,
+        apiUrl(`/medicines/${deletingDrug._id}`),
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${getToken()}` },

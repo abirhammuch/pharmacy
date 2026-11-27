@@ -32,6 +32,10 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    offlineAuthorizedUntil: {
+      type: Date,
+      default: null,
+    },
     adminBootstrap: {
       type: Boolean,
       default: false,

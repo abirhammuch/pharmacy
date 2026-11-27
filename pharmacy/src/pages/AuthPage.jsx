@@ -1,25 +1,37 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LockKeyhole, Pill, ShieldCheck } from "lucide-react";
+import { apiUrl } from "../lib/api";
 
 const AuthPage = ({ onLogin, role = "seller" }) => {
   const navigate = useNavigate();
   const credentialKey = `pharmacyRemembered${role === "admin" ? "Admin" : "Seller"}`;
   const [rememberedCredentials] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(credentialKey) || "null");
+      const saved = JSON.parse(localStorage.getItem(credentialKey) || "null");
+      if (saved && typeof saved === "object") {
+        localStorage.setItem(
+          credentialKey,
+          JSON.stringify({ email: saved.email || "" }),
+        );
+        return { email: saved.email || "" };
+      }
     } catch {
-      return null;
+      localStorage.removeItem(credentialKey);
     }
+    return null;
   });
   const [email, setEmail] = useState(rememberedCredentials?.email || "");
-  const [password, setPassword] = useState(
-    rememberedCredentials?.password || "",
-  );
+  const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(Boolean(rememberedCredentials));
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [cloudApiUrl, setCloudApiUrl] = useState(
+    import.meta.env.VITE_CLOUD_API_URL || "",
+  );
+  const isDesktop = Boolean(window.pharmacyDesktop?.isDesktop);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -34,7 +46,7 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
     try {
       const endpoint = role === "admin" ? "admin" : "login";
       const response = await fetch(
-        `http://localhost:5000/api/users/${endpoint}`,
+        apiUrl(`/users/${endpoint}`),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -56,10 +68,14 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
       }
 
       if (rememberMe) {
-        localStorage.setItem(
-          credentialKey,
-          JSON.stringify({ email: email.trim(), password }),
-        );
+        try {
+          localStorage.setItem(
+            credentialKey,
+            JSON.stringify({ email: email.trim() }),
+          );
+        } catch {
+          setError("Signed in, but the email preference could not be saved.");
+        }
       } else {
         localStorage.removeItem(credentialKey);
       }
@@ -76,6 +92,53 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleOnlineLogin = async () => {
+    setError("");
+    if (!email.trim() || !password || !cloudApiUrl.trim()) {
+      setError("Enter the hosted API URL, email, and password.");
+      return;
+    }
+    if (!window.pharmacyDesktop?.authenticateOnline) {
+      setError("Online desktop sign-in is unavailable.");
+      return;
+    }
+
+    setOnlineLoading(true);
+    try {
+      const data = await window.pharmacyDesktop.authenticateOnline({
+        apiBaseUrl: cloudApiUrl.trim(),
+        email: email.trim(),
+        password,
+        role,
+      });
+      if (!data.user || data.user.role !== role) {
+        throw new Error("The hosted account does not have the requested role.");
+      }
+
+      if (rememberMe) {
+        localStorage.setItem(
+          credentialKey,
+          JSON.stringify({ email: email.trim() }),
+        );
+      } else {
+        localStorage.removeItem(credentialKey);
+      }
+
+      onLogin(data);
+      navigate(role === "admin" ? "/admin" : "/sell-medicine", {
+        replace: true,
+      });
+    } catch (requestError) {
+      setError(
+        requestError.message === "Failed to fetch"
+          ? "Cannot reach the hosted API. Check the URL and internet connection."
+          : requestError.message,
+      );
+    } finally {
+      setOnlineLoading(false);
     }
   };
 
@@ -205,7 +268,7 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
                 onChange={(event) => setRememberMe(event.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 accent-green-500"
               />
-              Remember me
+              Remember email
             </label>
 
             {error && (
@@ -219,11 +282,41 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || onlineLoading}
               className="h-12 w-full rounded-lg bg-green-500 text-sm font-bold text-white shadow-[0_8px_20px_rgba(34,197,94,0.20)] transition hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Signing in..." : "Sign in"}
             </button>
+            {isDesktop && (
+              <div className="space-y-3 border-t border-slate-200 pt-5">
+                <p className="text-xs leading-5 text-slate-500">
+                  On a new desktop, sign in online first to provision your
+                  account. Online sign-in renews the 72-hour offline access;
+                  admin sign-in also pairs this desktop for synchronization.
+                </p>
+                <label className="block text-sm font-semibold text-slate-700">
+                  Hosted API URL
+                  <input
+                    value={cloudApiUrl}
+                    onChange={(event) => setCloudApiUrl(event.target.value)}
+                    type="url"
+                    placeholder="https://your-domain.com/api"
+                    autoComplete="url"
+                    className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-green-500 focus:ring-3 focus:ring-green-500/10"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleOnlineLogin}
+                  disabled={loading || onlineLoading}
+                  className="h-11 w-full rounded-lg border border-green-600 text-sm font-bold text-green-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {onlineLoading
+                    ? "Verifying hosted account..."
+                    : "Sign in online / renew offline access"}
+                </button>
+              </div>
+            )}
           </form>
 
           <p className="mt-8 text-center text-xs text-slate-400">

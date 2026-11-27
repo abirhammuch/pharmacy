@@ -12,6 +12,11 @@ const saleItemSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    cloudMedicineId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     name: {
       type: String,
       required: true,
@@ -38,6 +43,12 @@ const saleItemSchema = new mongoose.Schema(
 
 const saleSchema = new mongoose.Schema(
   {
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
     saleId: {
       type: String,
       required: true,
@@ -53,6 +64,12 @@ const saleSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: false,
+    },
+    soldByEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
     },
     customer: {
       type: String,

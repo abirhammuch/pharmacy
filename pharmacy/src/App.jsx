@@ -60,7 +60,7 @@ function AppRoutes() {
   const navigateToPage = (page) => {
     if (page === "Dashboard") {
       navigate(
-        auth.user?.role === "admin" ? "/admin" : "/sell-medicine",
+        auth.user?.role === "admin" ? "/admin" : "/seller",
       );
       return;
     }
@@ -98,7 +98,10 @@ function AppRoutes() {
   const role = auth.user?.role;
   const normalizedPath = location.pathname.replace(/\/+$/, "") || "/";
 
-  if (role === "seller" && normalizedPath !== "/sell-medicine") {
+  if (
+    role === "seller" &&
+    !["/sell-medicine", "/seller", "/sold-drugs"].includes(normalizedPath)
+  ) {
     return <Navigate to="/sell-medicine" replace />;
   }
 

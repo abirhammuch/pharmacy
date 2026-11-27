@@ -9,6 +9,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 function SoldDrugsPage() {
   const { auth } = useContext(AppContext);
@@ -31,7 +32,7 @@ function SoldDrugsPage() {
         const tokenKey =
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
-        const response = await fetch("http://localhost:5000/api/sales?all=true", {
+        const response = await fetch(apiUrl("/sales?all=true"), {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();

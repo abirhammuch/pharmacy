@@ -74,6 +74,7 @@ const medicineSchema = new mongoose.Schema(
       required: true,
       min: 0,
       default: 0,
+      validate: Number.isInteger,
     },
     unit: {
       type: String,
@@ -85,6 +86,7 @@ const medicineSchema = new mongoose.Schema(
       required: true,
       min: 0,
       default: 0,
+      validate: Number.isInteger,
     },
     manufactureDate: {
       type: Date,
@@ -102,6 +104,25 @@ const medicineSchema = new mongoose.Schema(
       type: String,
       enum: ["In Stock", "Low Stock", "Out of Stock"],
       default: "In Stock",
+    },
+    archivedAt: {
+      type: Date,
+      default: null,
+    },
+    catalogVersion: {
+      type: Number,
+      min: 0,
+      default: 1,
+    },
+    cloudCatalogVersion: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+    cloudMedicineId: {
+      type: String,
+      trim: true,
+      default: "",
     },
   },
   { timestamps: true },

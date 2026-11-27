@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 function DashboardPage({ onNavigate }) {
   const { auth } = useContext(AppContext);
@@ -29,15 +30,19 @@ function DashboardPage({ onNavigate }) {
         const token = localStorage.getItem(tokenKey);
         const headers = { Authorization: `Bearer ${token}` };
         const [medicineResponse, salesResponse] = await Promise.all([
-          fetch("http://localhost:5000/api/medicines", { headers }),
-          fetch("http://localhost:5000/api/sales", { headers }),
+          auth.user?.role === "admin"
+            ? fetch(apiUrl("/medicines"), { headers })
+            : Promise.resolve(null),
+          fetch(apiUrl("/sales?all=true"), { headers }),
         ]);
         const [medicineData, salesData] = await Promise.all([
-          medicineResponse.json(),
+          medicineResponse
+            ? medicineResponse.json()
+            : Promise.resolve([]),
           salesResponse.json(),
         ]);
 
-        if (!medicineResponse.ok) {
+        if (medicineResponse && !medicineResponse.ok) {
           throw new Error(
             medicineData.message || "Unable to load dashboard data.",
           );
@@ -116,6 +121,145 @@ function DashboardPage({ onNavigate }) {
   }, [sales]);
 
   const maxRevenue = Math.max(1, ...analytics.map((day) => day.revenue));
+  const isSeller = auth.user?.role === "seller";
+  const salesRevenue = sales.reduce(
+    (sum, sale) => sum + Number(sale.total || 0),
+    0,
+  );
+  const salesUnits = sales.reduce(
+    (sum, sale) =>
+      sum +
+      (sale.items || []).reduce(
+        (itemSum, item) => itemSum + Number(item.quantity || 0),
+        0,
+      ),
+    0,
+  );
+
+  if (isSeller) {
+    return (
+      <div className="mx-auto max-w-[1100px]">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-green-600">Seller workspace</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+              My sales dashboard
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Your personal sales history and performance.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("Sell Medicine")}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-green-700"
+          >
+            <ShoppingCart size={18} />
+            New sale
+          </button>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          >
+            {error}
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <MetricCard
+            icon={ShoppingCart}
+            label="My sales"
+            value={sales.length.toLocaleString()}
+            note="All recorded sales"
+            tone="green"
+          />
+          <MetricCard
+            icon={CircleDollarSign}
+            label="Sales value"
+            value={`ETB ${salesRevenue.toLocaleString()}`}
+            note="Across your sales"
+            tone="blue"
+          />
+          <MetricCard
+            icon={Boxes}
+            label="Units sold"
+            value={salesUnits.toLocaleString()}
+            note="Across your sales"
+            tone="amber"
+          />
+        </div>
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]">
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="font-bold text-slate-900">Last 7 days</h2>
+            <div className="mt-5 flex h-48 items-end gap-2 sm:gap-4">
+              {analytics.map((day) => (
+                <div
+                  key={day.dateLabel}
+                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                >
+                  <div className="flex h-40 w-full items-end rounded-lg bg-slate-50">
+                    <div
+                      className="w-full rounded-t-md bg-green-500"
+                      style={{
+                        height: `${day.revenue ? Math.max(5, (day.revenue / maxRevenue) * 100) : 2}%`,
+                      }}
+                      title={`ETB ${day.revenue.toLocaleString()}`}
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-slate-600">
+                    {day.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <h2 className="font-bold text-slate-900">Recent sales</h2>
+              <button
+                type="button"
+                onClick={() => onNavigate("Sold Drugs")}
+                className="text-sm font-semibold text-green-700"
+              >
+                View history
+              </button>
+            </div>
+            {loading ? (
+              <p className="p-5 text-sm text-slate-500">Loading sales...</p>
+            ) : sales.length ? (
+              <ul className="divide-y divide-slate-100">
+                {sales.slice(0, 5).map((sale) => (
+                  <li
+                    key={sale._id || sale.saleId}
+                    className="flex items-center justify-between gap-3 px-5 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">
+                        {sale.saleId}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {new Date(sale.date).toLocaleString()}
+                      </p>
+                    </div>
+                    <span className="whitespace-nowrap text-sm font-semibold text-slate-800">
+                      ETB {Number(sale.total || 0).toLocaleString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="p-5 text-sm text-slate-500">No sales recorded yet.</p>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1440px]">

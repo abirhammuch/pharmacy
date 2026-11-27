@@ -7,6 +7,7 @@ const expenseSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    
     category: {
       type: String,
       required: true,

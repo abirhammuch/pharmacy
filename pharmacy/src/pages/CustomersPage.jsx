@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 function CustomersPage() {
   const { auth } = useContext(AppContext);
@@ -42,7 +43,7 @@ function CustomersPage() {
 
     const loadSales = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/sales", {
+        const response = await fetch(apiUrl("/sales"), {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();
@@ -61,7 +62,7 @@ function CustomersPage() {
     const loadSellers = async () => {
       try {
         const response = await fetch(
-          "http://localhost:5000/api/users/sellers",
+          apiUrl("/users/sellers"),
           {
             headers: getAuthHeaders(),
           },
@@ -98,9 +99,9 @@ function CustomersPage() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/users/sellers${
+        apiUrl(`/users/sellers${
           sellerToEdit ? `/${sellerToEdit._id || sellerToEdit.id}` : ""
-        }`,
+        }`),
         {
           method: sellerToEdit ? "PUT" : "POST",
           headers: getAuthHeaders(true),
@@ -147,7 +148,7 @@ function CustomersPage() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/users/sellers/${sellerId}`,
+        apiUrl(`/users/sellers/${sellerId}`),
         {
           method: "DELETE",
           headers: getAuthHeaders(),
@@ -185,7 +186,7 @@ function CustomersPage() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/users/sellers/${sellerId}/status`,
+        apiUrl(`/users/sellers/${sellerId}/status`),
         {
           method: "PATCH",
           headers: getAuthHeaders(true),

@@ -2,17 +2,32 @@ import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
-function getToken(user) {
+function getToken(req, user) {
   const secret = process.env.JWT_SECRET;
   if (!secret) return null;
+  const expiresIn =
+    req.app.locals.syncMode === "desktop"
+      ? `${Math.max(
+          1,
+          Math.min(
+            72 * 60 * 60,
+            Math.floor((user.offlineAuthorizedUntil.getTime() - Date.now()) / 1000),
+          ),
+        )}s`
+      : "1d";
 
   return jwt.sign({ sub: user._id.toString(), role: user.role }, secret, {
-    expiresIn: "1d",
+    expiresIn,
   });
 }
 
-function sendAuthResponse(res, user, status = 200) {
-  const token = getToken(user);
+function offlineGrantExpiry(req) {
+  if (req.app.locals.syncMode !== "desktop") return null;
+  return new Date(Date.now() + 72 * 60 * 60 * 1000);
+}
+
+function sendAuthResponse(req, res, user, status = 200) {
+  const token = getToken(req, user);
   if (!token) {
     return res
       .status(503)
@@ -63,9 +78,10 @@ export async function registerUser(req, res, next) {
       email: email.trim().toLowerCase(),
       password,
       role: "seller",
+      offlineAuthorizedUntil: offlineGrantExpiry(req),
     });
 
-    return sendAuthResponse(res, user, 201);
+    return sendAuthResponse(req, res, user, 201);
   } catch (error) {
     if (error.code === 11000) {
       return res
@@ -118,6 +134,7 @@ export async function createSeller(req, res, next) {
       email: email.trim().toLowerCase(),
       password,
       role: "seller",
+      offlineAuthorizedUntil: offlineGrantExpiry(req),
     });
 
     return res.status(201).json({
@@ -337,9 +354,10 @@ export async function registerAdminUser(req, res, next) {
       password,
       role: "admin",
       adminBootstrap: true,
+      offlineAuthorizedUntil: offlineGrantExpiry(req),
     });
 
-    return sendAuthResponse(res, user, 201);
+    return sendAuthResponse(req, res, user, 201);
   } catch (error) {
     if (error.code === 11000) {
       const message = error.keyPattern?.adminBootstrap
@@ -380,13 +398,24 @@ async function authenticateUser(req, res, next, requiredRole) {
     if (requiredRole && user.role !== requiredRole) {
       return res.status(403).json({ message: "Admin access required" });
     }
-    if (user.role === "seller" && user.active === false) {
+    if (user.active === false) {
       return res
         .status(403)
-        .json({ message: "Seller account is temporarily restricted" });
+        .json({ message: "This account is temporarily restricted" });
     }
 
-    return sendAuthResponse(res, user);
+    if (
+      req.app.locals.syncMode === "desktop" &&
+      (!user.offlineAuthorizedUntil ||
+        user.offlineAuthorizedUntil.getTime() <= Date.now())
+    ) {
+      return res.status(403).json({
+        message:
+          "Offline authorization expired. Sign in with your hosted account while online.",
+      });
+    }
+
+    return sendAuthResponse(req, res, user);
   } catch (error) {
     return next(error);
   }
@@ -398,4 +427,108 @@ export function loginUser(req, res, next) {
 
 export function loginAdmin(req, res, next) {
   return authenticateUser(req, res, next, "admin");
+}
+
+export async function desktopOnlineLogin(req, res, next) {
+  if (req.app.locals.syncMode !== "desktop") {
+    return res.status(404).json({ message: "Desktop online sign-in is unavailable" });
+  }
+  const { email, password, cloudUser } = req.body ?? {};
+  const normalizedEmail =
+    typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+    typeof password !== "string" ||
+    !password ||
+    typeof cloudUser?.email !== "string" ||
+    cloudUser.email.trim().toLowerCase() !== normalizedEmail ||
+    !["admin", "seller"].includes(cloudUser?.role) ||
+    typeof cloudUser.name !== "string" ||
+    !cloudUser.name.trim()
+  ) {
+    return res.status(400).json({ message: "Invalid verified cloud account details" });
+  }
+
+  if (!process.env.JWT_SECRET) {
+    return res.status(503).json({ message: "Authentication is not configured" });
+  }
+
+  try {
+    let user = await User.findOne({ email: normalizedEmail }).select("+password");
+    if (user && user.role !== cloudUser.role) {
+      return res.status(409).json({ message: "Local and cloud account roles do not match" });
+    }
+    if (user?.active === false) {
+      return res.status(403).json({ message: "This account is temporarily restricted" });
+    }
+    if (!user) {
+      user = new User({
+        name: cloudUser.name.trim(),
+        email: normalizedEmail,
+        password,
+        role: cloudUser.role,
+        active: true,
+      });
+    } else {
+      user.name = cloudUser.name.trim();
+      user.password = password;
+    }
+    user.offlineAuthorizedUntil = offlineGrantExpiry(req);
+    await user.save();
+    return sendAuthResponse(req, res, user);
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "This account was provisioned concurrently" });
+    }
+    return next(error);
+  }
+}
+
+export async function authorizeOfflineUsers(req, res, next) {
+  if (req.app.locals.syncMode !== "desktop") {
+    return res.status(404).json({ message: "Offline authorization is unavailable" });
+  }
+  if (req.auth?.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  const accounts = req.body?.accounts;
+  if (
+    !Array.isArray(accounts) ||
+    accounts.length > 500 ||
+    accounts.some(
+      (account) =>
+        !account ||
+        typeof account.email !== "string" ||
+        !["admin", "seller"].includes(account.role),
+    )
+  ) {
+    return res.status(400).json({ message: "A valid cloud account list is required" });
+  }
+
+  try {
+    const expiresAt = offlineGrantExpiry(req);
+    let authorizedAccounts = 0;
+    for (const role of ["admin", "seller"]) {
+      const emails = [
+        ...new Set(
+          accounts
+            .filter((account) => account.role === role)
+            .map((account) => account.email.trim().toLowerCase())
+            .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)),
+        ),
+      ];
+      if (!emails.length) continue;
+      const result = await User.updateMany(
+        { email: { $in: emails }, role, active: { $ne: false } },
+        { $set: { offlineAuthorizedUntil: expiresAt } },
+      );
+      authorizedAccounts += result.modifiedCount;
+    }
+    return res.json({
+      authorizedAccounts,
+      expiresAt,
+    });
+  } catch (error) {
+    return next(error);
+  }
 }

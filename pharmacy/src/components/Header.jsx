@@ -2,6 +2,7 @@ import { Bell, ChevronDown, LogOut, Menu } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 const Header = ({ onMenuClick }) => {
   const { userLogin, auth, logout } = useContext(AppContext);
@@ -21,7 +22,7 @@ const Header = ({ onMenuClick }) => {
         const tokenKey =
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
-        const response = await fetch("http://localhost:5000/api/medicines", {
+        const response = await fetch(apiUrl("/medicines"), {
           headers: { Authorization: `Bearer ${token}` },
         });
         const medicines = await response.json();

@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 function SellMedicinePage({ onNavigate }) {
   const { auth } = useContext(AppContext);
@@ -34,8 +35,8 @@ function SellMedicinePage({ onNavigate }) {
         const token = localStorage.getItem(tokenKey);
         const headers = { Authorization: `Bearer ${token}` };
         const [inventoryResponse, salesResponse] = await Promise.all([
-          fetch("http://localhost:5000/api/medicines", { headers }),
-          fetch("http://localhost:5000/api/sales", { headers }),
+          fetch(apiUrl("/medicines"), { headers }),
+          fetch(apiUrl("/sales"), { headers }),
         ]);
         const [inventoryData, salesData] = await Promise.all([
           inventoryResponse.json(),
@@ -75,14 +76,8 @@ function SellMedicinePage({ onNavigate }) {
   }, [drugs, search]);
 
   const total = cart.reduce(
-    (sum, item) => sum + Number(item.salePrice || 0) * item.quantity,
+    (sum, item) => sum + Number(item.sellingPrice || 0) * item.quantity,
     0,
-  );
-  const hasInvalidSalePrice = cart.some(
-    (item) =>
-      item.salePrice === "" ||
-      !Number.isFinite(Number(item.salePrice)) ||
-      Number(item.salePrice) < 0,
   );
   const addToCart = (drug) => {
     setSuccess("");
@@ -104,18 +99,9 @@ function SellMedicinePage({ onNavigate }) {
           ...drug,
           id: drug._id || drug.id,
           quantity: 1,
-          salePrice: Number(drug.sellingPrice),
         },
       ];
     });
-  };
-
-  const updateSalePrice = (drugId, salePrice) => {
-    setCart((current) =>
-      current.map((item) =>
-        item.id === drugId ? { ...item, salePrice } : item,
-      ),
-    );
   };
 
   const changeQuantity = (drugId, amount) => {
@@ -138,32 +124,57 @@ function SellMedicinePage({ onNavigate }) {
 
   const completeSale = async () => {
     if (cart.length === 0) return;
-    if (hasInvalidSalePrice) {
-      setSaleError("Enter a valid unit price for each medicine.");
-      return;
-    }
     setSaleError("");
     setProcessing(true);
-    const amountReceived = paymentMethod === "Credit" ? 0 : total;
+    const salePayload = {
+      paymentMethod,
+      items: cart.map((item) => ({
+        medicineId: item.id,
+        quantity: item.quantity,
+      })),
+    };
+    const signature = JSON.stringify(salePayload);
+    let pendingSale;
+    try {
+      pendingSale = JSON.parse(
+        localStorage.getItem("pharmacyPendingSale") || "null",
+      );
+    } catch (storageError) {
+      setSaleError(`Unable to read the pending sale key: ${storageError.message}`);
+      setProcessing(false);
+      return;
+    }
+    const hasReusableKey =
+      pendingSale?.signature === signature &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        pendingSale.key,
+      );
+    const idempotencyKey =
+      hasReusableKey
+        ? pendingSale.key
+        : crypto.randomUUID();
+    try {
+      localStorage.setItem(
+        "pharmacyPendingSale",
+        JSON.stringify({ key: idempotencyKey, signature }),
+      );
+    } catch (storageError) {
+      setSaleError(`Unable to preserve the sale retry key: ${storageError.message}`);
+      setProcessing(false);
+      return;
+    }
 
     try {
       const tokenKey = auth.user?.role === "admin" ? "admintokn" : "sellertokn";
       const token = localStorage.getItem(tokenKey);
-      const response = await fetch("http://localhost:5000/api/sales", {
+      const response = await fetch(apiUrl("/sales"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
+          "Idempotency-Key": idempotencyKey,
         },
-        body: JSON.stringify({
-          paymentMethod,
-          amountReceived,
-          items: cart.map((item) => ({
-            medicineId: item.id,
-            quantity: item.quantity,
-            unitPrice: Number(item.salePrice),
-          })),
-        }),
+        body: JSON.stringify(salePayload),
       });
       const sale = await response.json();
 
@@ -172,7 +183,7 @@ function SellMedicinePage({ onNavigate }) {
       }
 
       const inventoryResponse = await fetch(
-        "http://localhost:5000/api/medicines",
+        apiUrl("/medicines"),
         {
           headers: { Authorization: `Bearer ${token}` },
         },
@@ -182,6 +193,7 @@ function SellMedicinePage({ onNavigate }) {
 
       setRecentSales((current) => [sale, ...current]);
       setCart([]);
+      localStorage.removeItem("pharmacyPendingSale");
       setSuccess(`${sale.saleId} recorded successfully`);
     } catch (requestError) {
       setSaleError(requestError.message);
@@ -300,21 +312,9 @@ function SellMedicinePage({ onNavigate }) {
                     <p className="truncate text-sm font-semibold text-slate-900">
                       {item.name}
                     </p>
-                    <label className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-                      Unit price
-                      <span>ETB</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.salePrice}
-                        onChange={(event) =>
-                          updateSalePrice(item.id, event.target.value)
-                        }
-                        aria-label={`Sale price per unit for ${item.name}`}
-                        className="h-8 w-24 rounded-md border border-slate-200 px-2 text-sm font-medium text-slate-800 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
-                      />
-                    </label>
+                    <p className="mt-1 text-xs text-slate-500">
+                      ETB {Number(item.sellingPrice).toLocaleString()} per unit
+                    </p>
                   </div>
                   <div className="flex items-center rounded-lg border border-slate-200">
                     <button
@@ -387,7 +387,6 @@ function SellMedicinePage({ onNavigate }) {
               onClick={completeSale}
               disabled={
                 cart.length === 0 ||
-                hasInvalidSalePrice ||
                 processing ||
                 loading
               }

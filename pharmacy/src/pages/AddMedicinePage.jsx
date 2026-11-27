@@ -12,6 +12,7 @@ import {
   Search,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 const categories = [
   "Pain Relief",
@@ -94,7 +95,7 @@ function AddMedicinePage() {
         const tokenKey =
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
-        const response = await fetch("http://localhost:5000/api/medicines", {
+        const response = await fetch(apiUrl("/medicines"), {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();
@@ -148,7 +149,7 @@ function AddMedicinePage() {
     try {
       const tokenKey = auth.user?.role === "admin" ? "admintokn" : "sellertokn";
       const token = localStorage.getItem(tokenKey);
-      const response = await fetch("http://localhost:5000/api/medicines", {
+      const response = await fetch(apiUrl("/medicines"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
