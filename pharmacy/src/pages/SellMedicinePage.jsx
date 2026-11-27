@@ -1,6 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import {
-  Check,
   Minus,
   PackageSearch,
   Plus,
@@ -31,7 +30,6 @@ function SellMedicinePage({ onNavigate }) {
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState([]);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [success, setSuccess] = useState("");
   const [recentSales, setRecentSales] = useState([]);
 
   useEffect(() => {
@@ -90,7 +88,6 @@ function SellMedicinePage({ onNavigate }) {
     0,
   );
   const addToCart = (drug) => {
-    setSuccess("");
     setCart((current) => {
       const existing = current.find(
         (item) => item.id === (drug._id || drug.id),
@@ -243,7 +240,6 @@ function SellMedicinePage({ onNavigate }) {
       setRecentSales((current) => [sale, ...current]);
       setCart([]);
       localStorage.removeItem("pharmacyPendingSale");
-      setSuccess(`${sale.saleId} recorded successfully`);
       showToast(
         "success",
         `Sale ${sale.saleId} recorded for ETB ${Number(sale.total).toLocaleString()}.`,
@@ -292,15 +288,6 @@ function SellMedicinePage({ onNavigate }) {
           className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
         >
           {saleError}
-        </div>
-      )}
-
-      {success && (
-        <div className="mb-5 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-600 text-white">
-            <Check size={16} />
-          </span>
-          Sale {success}
         </div>
       )}
 

@@ -2,7 +2,6 @@ import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Boxes,
-  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -70,7 +69,6 @@ function matchesPurchaseDate(recordedAt, filter, startDate, endDate) {
 
 function AddMedicinePage() {
   const { auth, showToast } = useContext(AppContext);
-  const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
@@ -142,7 +140,6 @@ function AddMedicinePage() {
       supplier: String(form.get("supplier") || "").trim(),
     };
 
-    setSaved(false);
     setSaveError("");
     setSaving(true);
 
@@ -163,7 +160,6 @@ function AddMedicinePage() {
         throw new Error(data.message || "Unable to save purchase.");
       }
 
-      setSaved(true);
       formRef.current?.reset();
       setPurchases((current) => [data, ...current]);
       setPurchaseSearch("");
@@ -305,7 +301,6 @@ function AddMedicinePage() {
           <button
             type="button"
             onClick={() => {
-              setSaved(false);
               setSaveError("");
               setShowPurchaseForm(true);
             }}
@@ -325,14 +320,6 @@ function AddMedicinePage() {
               className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
             >
               {purchaseError}
-            </div>
-          )}
-          {saved && (
-            <div className="mb-5 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-600 text-white">
-                <Check size={16} />
-              </span>
-              Purchase recorded successfully
             </div>
           )}
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
