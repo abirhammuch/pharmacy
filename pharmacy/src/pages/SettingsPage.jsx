@@ -98,12 +98,15 @@ function SettingsPage() {
       (item) => item.operationId === operationId,
     );
     const isInventory = conflict?.operationType === "inventory";
-    if (
-      isInventory &&
-      !window.confirm(
-        "Apply this desktop inventory change over the cloud catalog after your review? Cloud stock must still match the recorded before-quantity.",
-      )
-    ) {
+    const isExpense = conflict?.operationType === "expense";
+    if (isInventory && !window.confirm(
+      "Apply this desktop inventory change over the cloud catalog after your review? Cloud stock must still match the recorded before-quantity.",
+    )) {
+      return;
+    }
+    if (isExpense && !window.confirm(
+      "Apply this desktop expense over the latest cloud version after your review?",
+    )) {
       return;
     }
     setSyncError("");
@@ -118,7 +121,7 @@ function SettingsPage() {
             Authorization: `Bearer ${auth.token}`,
           },
           body: JSON.stringify({
-            confirmLocalDataWins: isInventory,
+            confirmLocalDataWins: isInventory || isExpense,
           }),
         },
       );
@@ -351,31 +354,37 @@ function SettingsPage() {
                 Operations needing admin review
               </h3>
               <ul className="space-y-3">
-                {syncStatus.conflicts.map((conflict) => (
-                  <li
-                    key={conflict.operationId}
-                    className="rounded-lg border border-amber-200 bg-amber-50 p-3"
-                  >
-                    <p className="text-sm font-semibold text-slate-800">
-                      {conflict.lastError || "Cloud rejected this operation"}
-                    </p>
-                    <p className="mt-1 break-all text-xs text-slate-500">
-                      {conflict.lastErrorCode || conflict.operationType} ·{" "}
-                      {conflict.operationId} · {conflict.attempts} attempts
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => retryConflict(conflict.operationId)}
-                      disabled={syncLoading}
-                      className="mt-3 inline-flex items-center gap-2 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 disabled:opacity-50"
+                {syncStatus.conflicts.map((conflict) => {
+                  const isInventory = conflict.operationType === "inventory";
+                  const isExpense = conflict.operationType === "expense";
+                  return (
+                    <li
+                      key={conflict.operationId}
+                      className="rounded-lg border border-amber-200 bg-amber-50 p-3"
                     >
-                      <CheckCircle2 size={14} />
-                      {isInventory
-                        ? "Apply desktop inventory after review"
-                        : "Retry after resolving cloud stock / price"}
-                    </button>
-                  </li>
-                ))}
+                      <p className="text-sm font-semibold text-slate-800">
+                        {conflict.lastError || "Cloud rejected this operation"}
+                      </p>
+                      <p className="mt-1 break-all text-xs text-slate-500">
+                        {conflict.lastErrorCode || conflict.operationType} ·{" "}
+                        {conflict.operationId} · {conflict.attempts} attempts
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => retryConflict(conflict.operationId)}
+                        disabled={syncLoading}
+                        className="mt-3 inline-flex items-center gap-2 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 disabled:opacity-50"
+                      >
+                        <CheckCircle2 size={14} />
+                        {isInventory
+                          ? "Apply desktop inventory after review"
+                          : isExpense
+                            ? "Apply desktop expense after review"
+                            : "Retry after resolving cloud stock / price"}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}

@@ -11,7 +11,7 @@ const syncOperationSchema = new mongoose.Schema(
     operationType: {
       type: String,
       required: true,
-      enum: ["sale", "inventory"],
+      enum: ["sale", "inventory", "expense"],
     },
     payload: {
       type: mongoose.Schema.Types.Mixed,

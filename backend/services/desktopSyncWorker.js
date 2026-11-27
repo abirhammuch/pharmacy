@@ -1,8 +1,10 @@
 import mongoose from "mongoose";
+import Expense from "../models/Expense.js";
 import Medicine from "../models/Medicine.js";
 import SyncOperation from "../models/SyncOperation.js";
 import SyncState from "../models/SyncState.js";
 import StockMovement from "../models/StockMovement.js";
+import User from "../models/User.js";
 
 const catalogFields = [
   "name",
@@ -42,6 +44,7 @@ async function requestJson(url, token, options = {}) {
     const error = new Error(data.message || `Sync request failed (${response.status})`);
     error.status = response.status;
     error.code = data.code;
+    error.currentVersion = data.currentVersion;
     throw error;
   }
   return data;
@@ -138,7 +141,11 @@ async function updateStockFromMovement(movement) {
 
 async function syncCatalog(baseUrl, token, cursorAt, bootstrap) {
   const catalog = await requestJson(getUrl(baseUrl, "/sync/catalog"), token);
-  if (!Array.isArray(catalog.medicines) || !catalog.serverTime) {
+  if (
+    !Array.isArray(catalog.medicines) ||
+    !Array.isArray(catalog.expenses) ||
+    !catalog.serverTime
+  ) {
     throw new Error("Sync catalog response is incomplete");
   }
 
@@ -159,6 +166,18 @@ async function syncCatalog(baseUrl, token, cursorAt, bootstrap) {
           payload?.medicine?.localMedicineId ||
           payload?.medicine?._id,
       )
+      .filter(Boolean)
+      .map(String),
+  );
+  const pendingExpenseOperations = await SyncOperation.find({
+    operationType: "expense",
+    status: { $in: ["pending", "syncing", "failed", "conflict"] },
+  })
+    .select("payload.expenseId")
+    .lean();
+  const pendingExpenseIds = new Set(
+    pendingExpenseOperations
+      .map(({ payload }) => payload?.expenseId)
       .filter(Boolean)
       .map(String),
   );
@@ -247,6 +266,47 @@ async function syncCatalog(baseUrl, token, cursorAt, bootstrap) {
     await local.save();
     if (bootstrap) baselineIds.add(cloudMedicineId);
   }
+
+  let localAdmin;
+  for (const remote of catalog.expenses) {
+    if (!mongoose.isValidObjectId(remote._id)) continue;
+    const expenseId = String(remote._id);
+    if (pendingExpenseIds.has(expenseId)) continue;
+    let local = await Expense.findById(expenseId);
+    if (!local) {
+      localAdmin ||= await User.findOne({ role: "admin" }).select("_id");
+      if (!localAdmin) {
+        throw new Error(
+          "A local administrator account is required to download cloud expenses",
+        );
+      }
+      local = new Expense({
+        _id: remote._id,
+        title: remote.title,
+        category: remote.category,
+        amount: remote.amount,
+        date: remote.date,
+        paymentMethod: remote.paymentMethod,
+        vendor: remote.vendor,
+        note: remote.note,
+        createdBy: localAdmin._id,
+        cloudVersion: remote.cloudVersion || 1,
+        deletedAt: remote.deletedAt || null,
+      });
+    } else {
+      local.title = remote.title;
+      local.category = remote.category;
+      local.amount = remote.amount;
+      local.date = remote.date;
+      local.paymentMethod = remote.paymentMethod;
+      local.vendor = remote.vendor;
+      local.note = remote.note;
+      local.cloudVersion = remote.cloudVersion || 1;
+      local.deletedAt = remote.deletedAt || null;
+    }
+    await local.save();
+  }
+
   return {
     watermarkAt,
     watermarkMovementId,
@@ -360,6 +420,7 @@ export function createDesktopSyncWorker({
     );
     let uploadedSales = 0;
     let uploadedInventory = 0;
+    let uploadedExpenses = 0;
     let downloadedMovements = 0;
     try {
       const currentState = await SyncState.findOne({ key: "desktop" }).lean();
@@ -379,7 +440,7 @@ export function createDesktopSyncWorker({
       }
 
       const dueOperations = await SyncOperation.find({
-          operationType: { $in: ["sale", "inventory"] },
+          operationType: { $in: ["sale", "inventory", "expense"] },
         nextAttemptAt: { $lte: new Date() },
         $or: [
           { status: { $in: ["pending", "failed"] } },
@@ -415,27 +476,35 @@ export function createDesktopSyncWorker({
 
         try {
           const inventoryOperation = claimed.operationType === "inventory";
+          const expenseOperation = claimed.operationType === "expense";
           const operationPayload = inventoryOperation
-            ? await prepareInventoryPayload(claimed.payload)
-            : { sale: await prepareSalePayload(claimed.payload.sale) };
+            ? {
+                operation: {
+                  operationId: claimed.operationId,
+                  ...(await prepareInventoryPayload(claimed.payload)),
+                },
+              }
+            : expenseOperation
+              ? {
+                  operation: {
+                    operationId: claimed.operationId,
+                    ...claimed.payload,
+                  },
+                }
+              : { sale: await prepareSalePayload(claimed.payload.sale) };
           const responseData = await requestJson(
             getUrl(
               credentials.baseUrl,
-              inventoryOperation ? "/sync/inventory" : "/sync/sales",
+              inventoryOperation
+                ? "/sync/inventory"
+                : expenseOperation
+                  ? "/sync/expenses"
+                  : "/sync/sales",
             ),
             credentials.token,
             {
               method: "POST",
-              body: JSON.stringify(
-                inventoryOperation
-                  ? {
-                      operation: {
-                        operationId: claimed.operationId,
-                        ...operationPayload,
-                      },
-                    }
-                  : operationPayload,
-              ),
+              body: JSON.stringify(operationPayload),
             },
           );
           if (
@@ -487,6 +556,36 @@ export function createDesktopSyncWorker({
               },
             );
           }
+          if (expenseOperation && Number.isInteger(responseData.cloudVersion)) {
+            const expenseId = String(claimed.payload.expenseId);
+            await Expense.updateOne(
+              { _id: expenseId },
+              { $set: { cloudVersion: responseData.cloudVersion } },
+            );
+            await SyncOperation.updateMany(
+              {
+                operationType: "expense",
+                status: { $in: ["pending", "failed"] },
+                "payload.expenseId": expenseId,
+                $and: [
+                  {
+                    $or: [
+                      { createdAt: { $gt: claimed.createdAt } },
+                      {
+                        createdAt: claimed.createdAt,
+                        _id: { $gt: claimed._id },
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                $set: {
+                  "payload.baseVersion": responseData.cloudVersion,
+                },
+              },
+            );
+          }
           await SyncOperation.updateOne(
             { _id: claimed._id, status: "syncing" },
             {
@@ -498,8 +597,9 @@ export function createDesktopSyncWorker({
               },
             },
           );
-          if (!inventoryOperation) uploadedSales += 1;
-          else uploadedInventory += 1;
+          if (inventoryOperation) uploadedInventory += 1;
+          else if (expenseOperation) uploadedExpenses += 1;
+          else uploadedSales += 1;
         } catch (error) {
           const conflict = error.status === 409 || error.status === 400;
           const delay = Math.min(60 * 60 * 1000, 1000 * 2 ** Math.min(claimed.attempts, 12));
@@ -511,6 +611,9 @@ export function createDesktopSyncWorker({
                 status: failureStatus,
                 lastError: error.message,
                 lastErrorCode: error.code || "",
+                ...(Number.isInteger(error.currentVersion)
+                  ? { result: { currentVersion: error.currentVersion } }
+                  : {}),
                 nextAttemptAt: new Date(Date.now() + delay),
               },
             },
@@ -584,6 +687,7 @@ export function createDesktopSyncWorker({
             lastResult: {
               uploadedSales,
               uploadedInventory,
+              uploadedExpenses,
               downloadedMovements,
             },
           },
@@ -622,6 +726,7 @@ export function createDesktopSyncWorker({
           lastResult: {
             uploadedSales: 0,
             uploadedInventory: 0,
+            uploadedExpenses: 0,
             downloadedMovements: 0,
           },
         }

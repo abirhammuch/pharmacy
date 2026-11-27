@@ -3,9 +3,22 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import mongoose from "mongoose";
 import { after, before, test } from "node:test";
-import { applySyncedInventory, applySyncedSale, getSyncCatalog } from "../controllers/syncController.js";
+import {
+  applySyncedExpense,
+  applySyncedInventory,
+  applySyncedSale,
+  getSyncCatalog,
+  retryLocalSyncOperation,
+} from "../controllers/syncController.js";
+import {
+  createExpense,
+  deleteExpense,
+  updateExpense,
+} from "../controllers/expenseController.js";
 import { createMedicine } from "../controllers/medicineController.js";
 import { createSale } from "../controllers/saleController.js";
+import { createApp } from "../server.js";
+import Expense from "../models/Expense.js";
 import {
   authorizeOfflineUsers,
   desktopOnlineLogin,
@@ -57,8 +70,12 @@ async function callController(controller, request) {
 async function startFakeCloud() {
   const sales = [];
   const inventory = [];
+  const expenses = [];
+  const expenseVersions = new Map();
+  const appliedExpenses = new Map();
   const movements = [];
   let failNextSale = false;
+  let failNextExpense = false;
   const server = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
@@ -76,6 +93,7 @@ async function startFakeCloud() {
         serverTime: new Date(),
         watermark: { createdAt: new Date(0), movementId: "" },
         medicines: [],
+        expenses: [],
         users: [],
       });
     }
@@ -93,6 +111,32 @@ async function startFakeCloud() {
         accepted: true,
         catalogVersion: inventory.length,
       });
+    }
+    if (route === "/api/sync/expenses") {
+      if (failNextExpense) {
+        failNextExpense = false;
+        return send(503, { message: "Temporary expense sync outage" });
+      }
+      const operation = body.operation;
+      const previous = appliedExpenses.get(operation.operationId);
+      if (previous) return send(200, previous);
+      const currentVersion = expenseVersions.get(operation.expenseId) || 0;
+      if (operation.baseVersion !== currentVersion) {
+        return send(409, {
+          code: "EXPENSE_CONFLICT",
+          message: "Expense version conflict",
+          currentVersion,
+        });
+      }
+      const result = {
+        operationId: operation.operationId,
+        accepted: true,
+        cloudVersion: currentVersion + 1,
+      };
+      expenseVersions.set(operation.expenseId, result.cloudVersion);
+      appliedExpenses.set(operation.operationId, result);
+      expenses.push(operation);
+      return send(201, result);
     }
     if (route === "/api/sync/changes") {
       const query = new URL(request.url, "http://127.0.0.1").searchParams;
@@ -116,9 +160,17 @@ async function startFakeCloud() {
     baseUrl,
     sales,
     inventory,
+    expenses,
+    expenseVersions,
     movements,
     failNextSale() {
       failNextSale = true;
+    },
+    failNextExpense() {
+      failNextExpense = true;
+    },
+    seedExpenseVersion(expenseId, version) {
+      expenseVersions.set(expenseId, version);
     },
     close() {
       return new Promise((resolve, reject) => {
@@ -167,7 +219,7 @@ after(async () => {
 });
 
 test(
-  "transactions persist local outbox and apply cloud sales/inventory idempotently",
+  "desktop offline login, local writes, cloud login, and sync remain independent and idempotent",
   { skip: !isolatedMongoUri },
   async () => {
     const user = await User.create({
@@ -176,6 +228,38 @@ test(
       password: "sync-test-password",
       role: "admin",
     });
+    let cloudLoginData;
+    const cloudLoginServer = createApp({ connectToMongo: true }).listen(
+      0,
+      "127.0.0.1",
+    );
+    try {
+      const cloudLoginUrl = await new Promise((resolve) => {
+        cloudLoginServer.once("listening", () => {
+          resolve(`http://127.0.0.1:${cloudLoginServer.address().port}`);
+        });
+      });
+      const cloudLoginResponse = await fetch(
+        `${cloudLoginUrl}/api/users/admin`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "sync-test@example.invalid",
+            password: "sync-test-password",
+          }),
+        },
+      );
+      assert.equal(cloudLoginResponse.status, 200);
+      cloudLoginData = await cloudLoginResponse.json();
+      assert.equal(cloudLoginData.user.role, "admin");
+    } finally {
+      await new Promise((resolve, reject) => {
+        cloudLoginServer.close((error) =>
+          error ? reject(error) : resolve(),
+        );
+      });
+    }
     const sellerEmail = "offline-seller@example.invalid";
     const sellerPassword = "offline-seller-password";
     const provisionedSeller = await callController(desktopOnlineLogin, {
@@ -191,6 +275,85 @@ test(
       },
     });
     assert.equal(provisionedSeller.statusCode, 200);
+    const offlineLoginServer = createApp({ syncMode: "desktop" }).listen(
+      0,
+      "127.0.0.1",
+    );
+    try {
+      const offlineLoginUrl = await new Promise((resolve) => {
+        offlineLoginServer.once("listening", () => {
+          resolve(`http://127.0.0.1:${offlineLoginServer.address().port}`);
+        });
+      });
+      const offlineLoginResponse = await fetch(
+        `${offlineLoginUrl}/api/users/login`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: sellerEmail,
+            password: sellerPassword,
+          }),
+        },
+      );
+      assert.equal(offlineLoginResponse.status, 200);
+      assert.equal((await offlineLoginResponse.json()).user.role, "seller");
+    } finally {
+      await new Promise((resolve, reject) => {
+        offlineLoginServer.close((error) =>
+          error ? reject(error) : resolve(),
+        );
+      });
+    }
+    const mobileSellerServer = createApp({ connectToMongo: true }).listen(
+      0,
+      "127.0.0.1",
+    );
+    try {
+      const mobileSellerUrl = await new Promise((resolve) => {
+        mobileSellerServer.once("listening", () => {
+          resolve(`http://127.0.0.1:${mobileSellerServer.address().port}`);
+        });
+      });
+      const mobileLoginResponse = await fetch(
+        `${mobileSellerUrl}/api/users/login`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: sellerEmail,
+            password: sellerPassword,
+          }),
+        },
+      );
+      assert.equal(mobileLoginResponse.status, 200);
+      const mobileLoginData = await mobileLoginResponse.json();
+      assert.equal(mobileLoginData.user.role, "seller");
+      const mobileSalesResponse = await fetch(
+        `${mobileSellerUrl}/api/sales`,
+        {
+          headers: {
+            Authorization: `Bearer ${mobileLoginData.token}`,
+          },
+        },
+      );
+      assert.equal(mobileSalesResponse.status, 200);
+      const mobileExpensesResponse = await fetch(
+        `${mobileSellerUrl}/api/expenses`,
+        {
+          headers: {
+            Authorization: `Bearer ${mobileLoginData.token}`,
+          },
+        },
+      );
+      assert.equal(mobileExpensesResponse.status, 403);
+    } finally {
+      await new Promise((resolve, reject) => {
+        mobileSellerServer.close((error) =>
+          error ? reject(error) : resolve(),
+        );
+      });
+    }
     const localSeller = await User.findOne({ email: sellerEmail }).select(
       "+password",
     );
@@ -262,6 +425,78 @@ test(
       name: "Cloud Sync Medicine",
       batchNumber: randomUUID(),
     }));
+    const cloudExpenseId = new mongoose.Types.ObjectId().toString();
+    const cloudExpenseOperation = {
+      operationId: randomUUID(),
+      action: "upsert",
+      expenseId: cloudExpenseId,
+      baseVersion: 0,
+      expense: {
+        _id: cloudExpenseId,
+        title: "Cloud rent",
+        category: "Rent",
+        amount: 1500,
+        date: new Date().toISOString(),
+        vendor: "Cloud landlord",
+        note: "",
+      },
+    };
+    const firstCloudExpense = await callController(applySyncedExpense, {
+      syncDevice: { owner: user._id },
+      body: { operation: cloudExpenseOperation },
+    });
+    assert.equal(firstCloudExpense.statusCode, 201);
+    assert.equal(firstCloudExpense.body.cloudVersion, 1);
+    const mobileApiServer = createApp({ connectToMongo: true }).listen(
+      0,
+      "127.0.0.1",
+    );
+    try {
+      const mobileApiUrl = await new Promise((resolve) => {
+        mobileApiServer.once("listening", () => {
+          resolve(`http://127.0.0.1:${mobileApiServer.address().port}`);
+        });
+      });
+      const mobileExpensesResponse = await fetch(
+        `${mobileApiUrl}/api/expenses`,
+        {
+          headers: { Authorization: `Bearer ${cloudLoginData.token}` },
+        },
+      );
+      assert.equal(mobileExpensesResponse.status, 200);
+      assert.equal(
+        (await mobileExpensesResponse.json())[0]._id,
+        cloudExpenseId,
+      );
+    } finally {
+      await new Promise((resolve, reject) => {
+        mobileApiServer.close((error) =>
+          error ? reject(error) : resolve(),
+        );
+      });
+    }
+    const duplicateCloudExpense = await callController(applySyncedExpense, {
+      syncDevice: { owner: user._id },
+      body: { operation: cloudExpenseOperation },
+    });
+    assert.equal(duplicateCloudExpense.statusCode, 200);
+    assert.equal(await Expense.countDocuments({ _id: cloudExpenseId }), 1);
+    const staleCloudExpense = await callController(applySyncedExpense, {
+      syncDevice: { owner: user._id },
+      body: {
+        operation: {
+          ...cloudExpenseOperation,
+          operationId: randomUUID(),
+          expense: {
+            ...cloudExpenseOperation.expense,
+            title: "Stale rent edit",
+          },
+        },
+      },
+    });
+    assert.equal(staleCloudExpense.statusCode, 409);
+    assert.equal(staleCloudExpense.body.currentVersion, 1);
+
     const cloudSaleKey = randomUUID();
     const cloudSale = {
       idempotencyKey: cloudSaleKey,
@@ -507,6 +742,122 @@ test(
             (await Medicine.findById(inventoryResponse.body._id)).cloudCatalogVersion,
             1,
           );
+
+          const expenseResponse = await callController(createExpense, {
+            app: { locals: { syncMode: "desktop" } },
+            auth: { sub: user._id.toString(), role: "admin" },
+            body: {
+              description: "Offline rent",
+              category: "Rent",
+              amount: 1200,
+            },
+          });
+          assert.equal(expenseResponse.statusCode, 201);
+          const expenseId = expenseResponse.body._id.toString();
+          const localExpense = await Expense.findById(expenseId);
+          assert.equal(localExpense.cloudVersion, 0);
+          const expenseCreateOperation = await SyncOperation.findOne({
+            operationType: "expense",
+            "payload.expenseId": expenseId,
+          }).lean();
+          assert.equal(expenseCreateOperation.status, "pending");
+
+          const expenseUpdateResponse = await callController(updateExpense, {
+            app: { locals: { syncMode: "desktop" } },
+            auth: { sub: user._id.toString(), role: "admin" },
+            params: { id: expenseId },
+            body: {
+              description: "Updated offline rent",
+              category: "Rent",
+              amount: 1250,
+            },
+          });
+          assert.equal(expenseUpdateResponse.statusCode, 200);
+          const expenseDeleteResponse = await callController(deleteExpense, {
+            app: { locals: { syncMode: "desktop" } },
+            auth: { sub: user._id.toString(), role: "admin" },
+            params: { id: expenseId },
+          });
+          assert.equal(expenseDeleteResponse.statusCode, 200);
+          assert.ok((await Expense.findById(expenseId)).deletedAt);
+          assert.equal(cloud.expenses.length, 0);
+
+          cloud.failNextExpense();
+          await worker.runOnce();
+          let queuedExpenseOperations = await SyncOperation.find({
+            operationType: "expense",
+            "payload.expenseId": expenseId,
+          })
+            .sort({ createdAt: 1, _id: 1 })
+            .lean();
+          assert.equal(queuedExpenseOperations[0].status, "failed");
+          assert.match(
+            queuedExpenseOperations[0].lastError,
+            /Temporary expense sync outage/,
+          );
+          await SyncOperation.updateOne(
+            { _id: queuedExpenseOperations[0]._id },
+            { $set: { nextAttemptAt: new Date(0) } },
+          );
+          await worker.runOnce();
+          queuedExpenseOperations = await SyncOperation.find({
+            operationType: "expense",
+            "payload.expenseId": expenseId,
+          })
+            .sort({ createdAt: 1, _id: 1 })
+            .lean();
+          assert.deepEqual(
+            queuedExpenseOperations.map(({ status }) => status),
+            ["synced", "synced", "synced"],
+          );
+          assert.deepEqual(
+            cloud.expenses.map(({ action }) => action),
+            ["upsert", "upsert", "delete"],
+          );
+          assert.equal(cloud.expenseVersions.get(expenseId), 3);
+          assert.equal((await Expense.findById(expenseId)).cloudVersion, 3);
+          assert.equal(
+            (await SyncState.findOne({ key: "desktop" })).lastResult
+              .uploadedExpenses,
+            3,
+          );
+
+          const conflictExpenseResponse = await callController(createExpense, {
+            app: { locals: { syncMode: "desktop" } },
+            auth: { sub: user._id.toString(), role: "admin" },
+            body: {
+              description: "Expense requiring review",
+              category: "Supplies",
+              amount: 75,
+            },
+          });
+          const conflictExpenseId =
+            conflictExpenseResponse.body._id.toString();
+          cloud.seedExpenseVersion(conflictExpenseId, 2);
+          await worker.runOnce();
+          const expenseConflict = await SyncOperation.findOne({
+            operationType: "expense",
+            "payload.expenseId": conflictExpenseId,
+          }).lean();
+          assert.equal(expenseConflict.status, "conflict");
+          assert.equal(expenseConflict.result.currentVersion, 2);
+
+          const retryResponse = await callController(
+            retryLocalSyncOperation,
+            {
+              app: { locals: { syncMode: "desktop" } },
+              auth: { role: "admin" },
+              params: { operationId: expenseConflict.operationId },
+              body: { confirmLocalDataWins: true },
+            },
+          );
+          assert.equal(retryResponse.statusCode, 200);
+          await worker.runOnce();
+          const retriedExpense = await SyncOperation.findOne({
+            operationId: expenseConflict.operationId,
+          }).lean();
+          assert.equal(retriedExpense.status, "synced");
+          assert.equal(retriedExpense.payload.baseVersion, 2);
           assert.equal((await SyncState.findOne({ key: "desktop" })).status, "idle");
         } finally {
           await cloud.close();

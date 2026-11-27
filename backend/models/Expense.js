@@ -53,6 +53,15 @@ const expenseSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    cloudVersion: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );

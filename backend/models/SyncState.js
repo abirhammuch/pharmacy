@@ -16,6 +16,7 @@ const syncStateSchema = new mongoose.Schema(
     lastResult: {
       uploadedSales: { type: Number, default: 0 },
       uploadedInventory: { type: Number, default: 0 },
+      uploadedExpenses: { type: Number, default: 0 },
       downloadedMovements: { type: Number, default: 0 },
     },
   },

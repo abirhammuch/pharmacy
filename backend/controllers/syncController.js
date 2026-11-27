@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import mongoose from "mongoose";
+import Expense from "../models/Expense.js";
 import Medicine from "../models/Medicine.js";
 import Sale from "../models/Sale.js";
 import StockMovement from "../models/StockMovement.js";
@@ -156,6 +157,20 @@ export async function retryLocalSyncOperation(req, res, next) {
       operation.payload.baseCatalogVersion =
         localMedicine.cloudCatalogVersion ?? localMedicine.catalogVersion;
       operation.markModified("payload");
+    } else if (operation.operationType === "expense") {
+      if (req.body?.confirmLocalDataWins !== true) {
+        return res.status(400).json({
+          message: "Admin confirmation is required to apply desktop expense details",
+        });
+      }
+      if (!Number.isInteger(operation.result?.currentVersion)) {
+        return res.status(409).json({
+          message: "Retry synchronization first to load the latest cloud expense version",
+        });
+      }
+      operation.payload.baseVersion = operation.result.currentVersion;
+      operation.markModified("payload");
+      operation.result = undefined;
     }
     operation.status = "pending";
     operation.nextAttemptAt = new Date();
@@ -185,6 +200,10 @@ export async function getSyncCatalog(req, res, next) {
   try {
     session.startTransaction({ readConcern: { level: "snapshot" } });
     const medicines = await Medicine.find().session(session).lean();
+    const expenses = await Expense.find()
+      .populate("createdBy", "email")
+      .session(session)
+      .lean();
     const users = await User.find({ active: { $ne: false } })
       .select("name email role active")
       .session(session)
@@ -201,6 +220,10 @@ export async function getSyncCatalog(req, res, next) {
         movementId: latestMovement?._id?.toString() || "",
       },
       medicines,
+      expenses: expenses.map((expense) => ({
+        ...expense,
+        createdByEmail: expense.createdBy?.email || "",
+      })),
       users,
     });
   } catch (error) {
@@ -637,6 +660,7 @@ export async function applySyncedInventory(req, res, next) {
             });
           }
         }
+
         if (medicine && deletedAt && !movementInput && medicine.quantity !== 0) {
           throw Object.assign(new Error("Medicine with stock cannot be archived"), {
             syncCode: "STOCK_CONFLICT",
@@ -754,6 +778,198 @@ export async function applySyncedInventory(req, res, next) {
         "IDEMPOTENCY_CONFLICT",
         "The inventory operation was already received",
       );
+    }
+    return next(error);
+  }
+}
+
+function expenseOperationSignature(operation) {
+  const expense = operation.expense || {};
+  return JSON.stringify({
+    operationId: operation.operationId,
+    action: operation.action,
+    expenseId: operation.expenseId,
+    baseVersion: operation.baseVersion,
+    expense: {
+      title: expense.title,
+      category: expense.category,
+      amount: expense.amount,
+      date: new Date(expense.date).toISOString(),
+      paymentMethod: expense.paymentMethod || "",
+      vendor: expense.vendor || "",
+      note: expense.note || "",
+    },
+  });
+}
+
+function sameExpenseOperation(previous, incoming) {
+  try {
+    return (
+      expenseOperationSignature(previous) ===
+      expenseOperationSignature(incoming)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function applySyncedExpense(req, res, next) {
+  const operation = req.body?.operation;
+  const expenseInput = operation?.expense;
+  const expenseDate = new Date(expenseInput?.date);
+  if (
+    !operation ||
+    !uuidPattern.test(operation.operationId || "") ||
+    !mongoose.isValidObjectId(operation.expenseId) ||
+    !Number.isInteger(operation.baseVersion) ||
+    operation.baseVersion < 0 ||
+    !["upsert", "delete"].includes(operation.action) ||
+    !expenseInput ||
+    String(expenseInput._id) !== String(operation.expenseId) ||
+    typeof expenseInput.title !== "string" ||
+    !expenseInput.title.trim() ||
+    typeof expenseInput.category !== "string" ||
+    !Number.isFinite(expenseInput.amount) ||
+    expenseInput.amount < 0 ||
+    !Number.isFinite(expenseDate.getTime()) ||
+    (expenseInput.paymentMethod !== undefined &&
+      !["Cash", "Bank Transfer", "Mobile Money", "Card"].includes(
+        expenseInput.paymentMethod,
+      )) ||
+    (expenseInput.vendor !== undefined &&
+      typeof expenseInput.vendor !== "string") ||
+    (expenseInput.note !== undefined && typeof expenseInput.note !== "string")
+  ) {
+    return res.status(400).json({ message: "Invalid expense sync operation" });
+  }
+
+  try {
+    const previous = await SyncOperation.findOne({
+      operationId: operation.operationId,
+    }).lean();
+    if (previous) {
+      if (!sameExpenseOperation(previous.payload, operation)) {
+        return respondError(
+          res,
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "The expense operation ID was reused with different data",
+        );
+      }
+      return res.status(200).json({
+        operationId: operation.operationId,
+        accepted: true,
+        cloudVersion: previous.result?.cloudVersion,
+      });
+    }
+
+    const session = await mongoose.startSession();
+    let result;
+    let versionConflict;
+    let created = false;
+    try {
+      await session.withTransaction(async () => {
+        const duplicate = await SyncOperation.findOne({
+          operationId: operation.operationId,
+        }).session(session);
+        if (duplicate) {
+          if (sameExpenseOperation(duplicate.payload, operation)) {
+            result = duplicate.result;
+          } else {
+            versionConflict = { idempotencyConflict: true };
+          }
+          return;
+        }
+
+        let expense = await Expense.findById(operation.expenseId).session(
+          session,
+        );
+        const currentVersion = expense?.cloudVersion || 0;
+        if (currentVersion !== operation.baseVersion) {
+          versionConflict = { currentVersion };
+          return;
+        }
+
+        if (!expense) {
+          created = true;
+          expense = new Expense({
+            _id: operation.expenseId,
+            createdBy: req.syncDevice.owner,
+            cloudVersion: 0,
+          });
+        }
+        expense.title = expenseInput.title.trim();
+        expense.category = expenseInput.category;
+        expense.amount = expenseInput.amount;
+        expense.date = expenseDate;
+        expense.paymentMethod = expenseInput.paymentMethod;
+        expense.vendor = expenseInput.vendor || "";
+        expense.note = expenseInput.note || "";
+        expense.deletedAt =
+          operation.action === "delete" ? new Date() : null;
+        expense.cloudVersion = currentVersion + 1;
+        await expense.save({ session });
+
+        result = { cloudVersion: expense.cloudVersion };
+        await SyncOperation.create(
+          [
+            {
+              operationId: operation.operationId,
+              operationType: "expense",
+              payload: operation,
+              result,
+              status: "synced",
+              syncedAt: new Date(),
+            },
+          ],
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (versionConflict?.idempotencyConflict) {
+      return respondError(
+        res,
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "The expense operation ID conflicts with existing data",
+      );
+    }
+    if (versionConflict) {
+      return res.status(409).json({
+        code: "EXPENSE_CONFLICT",
+        message: "This expense changed in the cloud after the desktop last synced",
+        currentVersion: versionConflict.currentVersion,
+      });
+    }
+    return res.status(created ? 201 : 200).json({
+      operationId: operation.operationId,
+      accepted: true,
+      cloudVersion: result?.cloudVersion,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      const duplicate = await SyncOperation.findOne({
+        operationId: operation.operationId,
+      }).lean();
+      if (duplicate && sameExpenseOperation(duplicate.payload, operation)) {
+        return res.status(200).json({
+          operationId: operation.operationId,
+          accepted: true,
+          cloudVersion: duplicate.result?.cloudVersion,
+        });
+      }
+      return respondError(
+        res,
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "The expense operation was already received",
+      );
+    }
+    if (error instanceof mongoose.Error.ValidationError) {
+      return respondError(res, 400, "INVALID_EXPENSE", error.message);
     }
     return next(error);
   }

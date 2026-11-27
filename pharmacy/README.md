@@ -30,12 +30,20 @@ in the Vercel project settings.
 
 1. Create the backend project with **Root Directory** `backend`. Vercel detects
    the Express app in `server.js`. Add these Production Environment Variables:
-   `MONGO_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and
-   `CORS_ORIGINS`. Set `CORS_ORIGINS` to the exact origin of the frontend project,
-   for example `https://your-frontend.vercel.app` (no trailing slash). Configure
-   MongoDB Atlas network access for the Vercel function's egress.
+   `MONGO_URI`, `JWT_SECRET`, and `CORS_ORIGINS`. `MONGO_URI` must be the full
+   Atlas connection URI, and `JWT_SECRET` must be a long random secret.
+   `CORS_ORIGINS` must contain the exact frontend origin (no trailing slash).
+   `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only needed for initial admin
+   registration. Configure MongoDB Atlas network access for the Vercel
+   function's egress.
 2. Deploy the backend and check `https://your-backend.vercel.app/healthz`; it
    should return `{"status":"ok"}` after MongoDB is reachable.
+   A `503` from `/healthz` or `/api/users/login` means the backend could not
+   connect to MongoDB; check that `MONGO_URI` is set in the backend project's
+   **Production** environment, then inspect Vercel Function Logs for the
+   connection error. Also verify the Atlas database user, password/URI encoding,
+   database name, and Atlas Network Access rules. Never put these credentials
+   in frontend variables or source files.
 3. Create the frontend project with **Root Directory** `pharmacy`. Vercel
    detects Vite; set `VITE_API_URL` to
    `https://your-backend.vercel.app/api` in the frontend project's Production
@@ -104,7 +112,7 @@ local account, register that device for cloud sync, and grant 72-hour offline
 authorization to matching local accounts. Each seller who needs offline access
 must also sign in online on that desktop once. Local authorization expires
 after 72 hours and requires another hosted sign-in to renew. The desktop sync
-worker retries pending sales and inventory operations, stores device
+worker retries pending sales, inventory, and expense operations, stores device
 credentials using Windows secure storage, and reports conflicts in Settings.
 Cloud stock and price are checked before accepting an offline sale; conflicts
 are not silently forced. A disconnected device can revoke its own sync

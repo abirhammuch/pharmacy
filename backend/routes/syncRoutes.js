@@ -4,6 +4,7 @@ import authenticateSyncDevice from "../middleware/authenticateSyncDevice.js";
 import {
   applySyncedSale,
   applySyncedInventory,
+  applySyncedExpense,
   getLocalSyncStatus,
   getSyncCatalog,
   getSyncChanges,
@@ -20,6 +21,7 @@ syncRoutes.get("/catalog", authenticateSyncDevice, getSyncCatalog);
 syncRoutes.get("/changes", authenticateSyncDevice, getSyncChanges);
 syncRoutes.post("/sales", authenticateSyncDevice, applySyncedSale);
 syncRoutes.post("/inventory", authenticateSyncDevice, applySyncedInventory);
+syncRoutes.post("/expenses", authenticateSyncDevice, applySyncedExpense);
 syncRoutes.get("/local/status", authenticate, getLocalSyncStatus);
 syncRoutes.post(
   "/local/conflicts/:operationId/retry",
