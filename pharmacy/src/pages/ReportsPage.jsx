@@ -275,7 +275,6 @@ function ReportsPage() {
 
   const exportSalesCsv = () => {
     const headers = [
-      "Sale ID",
       "Date",
       "Sold By",
       "Payment Method",
@@ -286,7 +285,6 @@ function ReportsPage() {
     ];
     const rows = filteredSales.flatMap((sale) =>
       (sale.items || []).map((item) => [
-        sale.saleId,
         sale.date,
         sale.soldBy?.name || "Unknown seller",
         sale.paymentMethod,
@@ -537,10 +535,9 @@ function ReportsPage() {
             <table className="w-full min-w-[900px] text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-5 py-3">Sale</th>
+                  <th className="px-5 py-3">Medicine</th>
                   <th className="px-5 py-3">Date</th>
                   <th className="px-5 py-3">Sold by</th>
-                  <th className="px-5 py-3">Medicine sold</th>
                   <th className="px-5 py-3">Quantity</th>
                   <th className="px-5 py-3">Payment</th>
                   <th className="px-5 py-3">Subtotal</th>
@@ -552,14 +549,11 @@ function ReportsPage() {
                     key={`${item.saleIdKey}-${item.medicineId || item.name}-${item.itemIndex}`}
                     className="text-sm text-slate-700"
                   >
-                    <td className="px-5 py-4 font-semibold text-slate-900">
-                      {item.saleId}
-                    </td>
+                    <td className="px-5 py-4 font-medium">{item.name}</td>
                     <td className="px-5 py-4">
                       {new Date(item.date).toLocaleString()}
                     </td>
                     <td className="px-5 py-4">{item.soldBy}</td>
-                    <td className="px-5 py-4 font-medium">{item.name}</td>
                     <td className="px-5 py-4">{item.quantity}</td>
                     <td className="px-5 py-4">{item.paymentMethod}</td>
                     <td className="px-5 py-4">
