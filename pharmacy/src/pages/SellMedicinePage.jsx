@@ -109,6 +109,7 @@ function SellMedicinePage({ onNavigate }) {
           ...drug,
           id: drug._id || drug.id,
           quantity: 1,
+          priceOverridden: false,
         },
       ];
     });
@@ -132,7 +133,7 @@ function SellMedicinePage({ onNavigate }) {
     setCart((current) =>
       current.map((item) =>
         item.id === drugId
-          ? { ...item, sellingPrice: value }
+          ? { ...item, sellingPrice: value, priceOverridden: true }
           : item,
       ),
     );
@@ -143,61 +144,83 @@ function SellMedicinePage({ onNavigate }) {
   };
 
   const completeSale = async () => {
-    if (cart.length === 0) return;
-    const invalidPrice = cart.find((item) => {
-      const price = Number(item.sellingPrice);
-      return !Number.isFinite(price) || price < 0;
-    });
-    if (invalidPrice) {
-      const message = `Enter a valid selling price for ${invalidPrice.name}.`;
-      setSaleError(message);
-      showToast("error", message);
-      return;
-    }
+    if (cart.length === 0 || processing) return;
     setSaleError("");
     setProcessing(true);
-    const salePayload = {
-      paymentMethod,
-      items: cart.map((item) => ({
-        medicineId: item.id,
-        quantity: item.quantity,
-        sellingPrice: Number(item.sellingPrice),
-      })),
-    };
-    const signature = JSON.stringify(salePayload);
-    let pendingSale;
     try {
-      pendingSale = JSON.parse(
-        localStorage.getItem("pharmacyPendingSale") || "null",
-      );
-    } catch (storageError) {
-      setSaleError(`Unable to read the pending sale key: ${storageError.message}`);
-      setProcessing(false);
-      return;
-    }
-    const hasReusableKey =
-      pendingSale?.signature === signature &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        pendingSale.key,
-      );
-    const idempotencyKey =
-      hasReusableKey
+      const tokenKey =
+        auth.user?.role === "admin" ? "admintokn" : "sellertokn";
+      const token = localStorage.getItem(tokenKey);
+      const inventoryResponse = await fetch(apiUrl("/medicines"), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const inventoryData = await readJsonResponse(inventoryResponse);
+      if (!inventoryResponse.ok) {
+        throw new Error(
+          inventoryData.message || "Unable to refresh medicine prices.",
+        );
+      }
+      const latestDrugs = Array.isArray(inventoryData) ? inventoryData : [];
+      setDrugs(latestDrugs);
+      const saleCart = cart.map((item) => {
+        if (item.priceOverridden) return item;
+        const latestMedicine = latestDrugs.find(
+          (drug) => String(drug._id || drug.id) === String(item.id),
+        );
+        return latestMedicine
+          ? { ...item, sellingPrice: Number(latestMedicine.sellingPrice) }
+          : item;
+      });
+      setCart(saleCart);
+
+      const invalidPrice = saleCart.find((item) => {
+        const price = Number(item.sellingPrice);
+        return !Number.isFinite(price) || price < 0;
+      });
+      if (invalidPrice) {
+        throw new Error(`Enter a valid selling price for ${invalidPrice.name}.`);
+      }
+
+      const salePayload = {
+        paymentMethod,
+        items: saleCart.map((item) => ({
+          medicineId: item.id,
+          quantity: item.quantity,
+          ...(item.priceOverridden
+            ? { sellingPrice: Number(item.sellingPrice) }
+            : {}),
+        })),
+      };
+      const signature = JSON.stringify(salePayload);
+      let pendingSale;
+      try {
+        pendingSale = JSON.parse(
+          localStorage.getItem("pharmacyPendingSale") || "null",
+        );
+      } catch (storageError) {
+        throw new Error(
+          `Unable to read the pending sale key: ${storageError.message}`,
+        );
+      }
+      const hasReusableKey =
+        pendingSale?.signature === signature &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          pendingSale.key,
+        );
+      const idempotencyKey = hasReusableKey
         ? pendingSale.key
         : crypto.randomUUID();
-    try {
-      localStorage.setItem(
-        "pharmacyPendingSale",
-        JSON.stringify({ key: idempotencyKey, signature }),
-      );
-    } catch (storageError) {
-      setSaleError(`Unable to preserve the sale retry key: ${storageError.message}`);
-      setProcessing(false);
-      return;
-    }
+      try {
+        localStorage.setItem(
+          "pharmacyPendingSale",
+          JSON.stringify({ key: idempotencyKey, signature }),
+        );
+      } catch (storageError) {
+        throw new Error(
+          `Unable to preserve the sale retry key: ${storageError.message}`,
+        );
+      }
 
-    try {
-      const tokenKey = auth.user?.role === "admin" ? "admintokn" : "sellertokn";
-      const token = localStorage.getItem(tokenKey);
       const response = await fetch(apiUrl("/sales"), {
         method: "POST",
         headers: {
@@ -221,7 +244,10 @@ function SellMedicinePage({ onNavigate }) {
       setCart([]);
       localStorage.removeItem("pharmacyPendingSale");
       setSuccess(`${sale.saleId} recorded successfully`);
-      showToast("success", `Sale ${sale.saleId} recorded successfully.`);
+      showToast(
+        "success",
+        `Sale ${sale.saleId} recorded for ETB ${Number(sale.total).toLocaleString()}.`,
+      );
 
       try {
         const inventoryResponse = await fetch(apiUrl("/medicines"), {
