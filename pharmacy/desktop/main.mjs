@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage } from "electron";
 import { randomBytes, randomUUID } from "node:crypto";
+import { CLOUD_API_BASE_URL } from "./cloud-config.mjs";
 import {
   existsSync,
   readFileSync,
@@ -241,26 +242,6 @@ function saveCloudSyncConfig(config) {
   }
 }
 
-function normalizeApiBase(value) {
-  if (typeof value !== "string" || value.length > 500) {
-    throw new Error("Enter the trusted hosted API URL ending in /api");
-  }
-  const url = new URL(value.trim());
-  const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (
-    (url.protocol !== "https:" && !(url.protocol === "http:" && localHost)) ||
-    url.search ||
-    url.hash
-  ) {
-    throw new Error("Use HTTPS for the hosted API URL");
-  }
-  const pathname = url.pathname.replace(/\/+$/, "");
-  if (!pathname.endsWith("/api")) {
-    throw new Error("The API URL must end in /api");
-  }
-  return `${url.origin}${pathname}`;
-}
-
 async function readJsonResponse(response) {
   try {
     return await response.json();
@@ -270,7 +251,7 @@ async function readJsonResponse(response) {
 }
 
 async function connectCloud(credentials = {}, verifiedCloudToken) {
-  const baseUrl = normalizeApiBase(credentials.apiBaseUrl);
+  const baseUrl = CLOUD_API_BASE_URL;
   const email = String(credentials.email || "").trim();
   const password = credentials.password;
   if (!email || typeof password !== "string" || !password) {
@@ -345,7 +326,7 @@ async function authenticateCloudAdmin(baseUrl, email, password) {
 }
 
 async function authenticateOnline(credentials = {}) {
-  const baseUrl = normalizeApiBase(credentials.apiBaseUrl);
+  const baseUrl = CLOUD_API_BASE_URL;
   const role = credentials.role;
   const email = String(credentials.email || "").trim();
   const password = credentials.password;
@@ -355,7 +336,7 @@ async function authenticateOnline(credentials = {}) {
     typeof password !== "string" ||
     !password
   ) {
-    throw new Error("Hosted API URL, email, and password are required");
+    throw new Error("Email and password are required");
   }
   const endpoint = role === "admin" ? "admin" : "login";
   const cloudResponse = await fetch(`${baseUrl}/users/${endpoint}`, {

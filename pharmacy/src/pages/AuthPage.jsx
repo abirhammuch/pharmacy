@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LockKeyhole, Pill, ShieldCheck } from "lucide-react";
 import { apiUrl } from "../lib/api";
 
@@ -27,11 +27,6 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [onlineLoading, setOnlineLoading] = useState(false);
-  const [cloudApiUrl, setCloudApiUrl] = useState(
-    import.meta.env.VITE_CLOUD_API_URL ||
-      "https://pharmacyapp-jet.vercel.app/api",
-  );
   const isDesktop = Boolean(window.pharmacyDesktop?.isDesktop);
 
   const handleSubmit = async (event) => {
@@ -45,25 +40,37 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
 
     setLoading(true);
     try {
-      const endpoint = role === "admin" ? "admin" : "login";
-      const response = await fetch(
-        apiUrl(`/users/${endpoint}`),
-        {
+      let data;
+      let onlineError;
+      if (isDesktop && window.pharmacyDesktop?.authenticateOnline) {
+        try {
+          data = await window.pharmacyDesktop.authenticateOnline({
+            email: email.trim(),
+            password,
+            role,
+          });
+        } catch (requestError) {
+          onlineError = requestError;
+        }
+      }
+
+      if (!data) {
+        const endpoint = role === "admin" ? "admin" : "login";
+        const response = await fetch(apiUrl(`/users/${endpoint}`), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: email.trim(), password }),
-        },
-      );
-      const data = await response.json();
-
-      if (!response.ok) {
-        const message = data.message || "Unable to sign in.";
-        if (isDesktop && response.status === 401) {
+        });
+        const localData = await response.json();
+        if (!response.ok) {
+          const message = localData.message || "Unable to sign in.";
           throw new Error(
-            `${message}. If this is your first sign-in on this desktop, use "Sign in online / renew offline access" while connected to the internet.`,
+            onlineError && onlineError.message !== message
+              ? `${message}. Hosted sign-in also failed: ${onlineError.message}`
+              : message,
           );
         }
-        throw new Error(message);
+        data = localData;
       }
 
       if (!data.user || data.user.role !== role) {
@@ -99,53 +106,6 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleOnlineLogin = async () => {
-    setError("");
-    if (!email.trim() || !password || !cloudApiUrl.trim()) {
-      setError("Enter the hosted API URL, email, and password.");
-      return;
-    }
-    if (!window.pharmacyDesktop?.authenticateOnline) {
-      setError("Online desktop sign-in is unavailable.");
-      return;
-    }
-
-    setOnlineLoading(true);
-    try {
-      const data = await window.pharmacyDesktop.authenticateOnline({
-        apiBaseUrl: cloudApiUrl.trim(),
-        email: email.trim(),
-        password,
-        role,
-      });
-      if (!data.user || data.user.role !== role) {
-        throw new Error("The hosted account does not have the requested role.");
-      }
-
-      if (rememberMe) {
-        localStorage.setItem(
-          credentialKey,
-          JSON.stringify({ email: email.trim() }),
-        );
-      } else {
-        localStorage.removeItem(credentialKey);
-      }
-
-      onLogin(data);
-      navigate(role === "admin" ? "/admin" : "/sell-medicine", {
-        replace: true,
-      });
-    } catch (requestError) {
-      setError(
-        requestError.message === "Failed to fetch"
-          ? "Cannot reach the hosted API. Check the URL and internet connection."
-          : requestError.message,
-      );
-    } finally {
-      setOnlineLoading(false);
     }
   };
 
@@ -289,42 +249,31 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
 
             <button
               type="submit"
-              disabled={loading || onlineLoading}
+              disabled={loading}
               className="h-12 w-full rounded-lg bg-green-500 text-sm font-bold text-white shadow-[0_8px_20px_rgba(34,197,94,0.20)] transition hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Signing in..." : "Sign in"}
             </button>
             {isDesktop && (
-              <div className="space-y-3 border-t border-slate-200 pt-5">
+              <div className="border-t border-slate-200 pt-5">
                 <p className="text-xs leading-5 text-slate-500">
-                  On a new desktop, sign in online first to provision your
-                  account. Online sign-in renews the 72-hour offline access;
-                  admin sign-in also pairs this desktop for synchronization.
+                  Sign in with your seller or admin account. The desktop checks
+                  it online when possible and uses previously authorized local
+                  access when offline.
                 </p>
-                <label className="block text-sm font-semibold text-slate-700">
-                  Hosted API URL
-                  <input
-                    value={cloudApiUrl}
-                    onChange={(event) => setCloudApiUrl(event.target.value)}
-                    type="url"
-                    placeholder="https://your-domain.com/api"
-                    autoComplete="url"
-                    className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-green-500 focus:ring-3 focus:ring-green-500/10"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={handleOnlineLogin}
-                  disabled={loading || onlineLoading}
-                  className="h-11 w-full rounded-lg border border-green-600 text-sm font-bold text-green-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {onlineLoading
-                    ? "Verifying hosted account..."
-                    : "Sign in online / renew offline access"}
-                </button>
               </div>
             )}
           </form>
+
+          <p className="mt-5 text-center text-sm text-slate-500">
+            {role === "admin" ? "Need seller access?" : "Are you an admin?"}{" "}
+            <Link
+              to={role === "admin" ? "/login" : "/admin/login"}
+              className="font-semibold text-green-700 hover:text-green-800"
+            >
+              {role === "admin" ? "Sign in as seller" : "Sign in as admin"}
+            </Link>
+          </p>
 
           <p className="mt-8 text-center text-xs text-slate-400">
             Authorized personnel only

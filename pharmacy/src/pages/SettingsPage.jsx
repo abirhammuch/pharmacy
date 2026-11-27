@@ -44,7 +44,6 @@ function SettingsPage() {
     setSyncLoading(true);
     try {
       const result = await window.pharmacyDesktop.connectCloud({
-        apiBaseUrl: String(form.get("apiBaseUrl") || ""),
         email: String(form.get("cloudEmail") || ""),
         password: String(form.get("cloudPassword") || ""),
         localToken: auth.token,
@@ -284,17 +283,6 @@ function SettingsPage() {
 
           <form onSubmit={connectCloud} className="space-y-3">
             <label className="block text-sm font-medium text-slate-700">
-              Hosted API URL
-              <input
-                name="apiBaseUrl"
-                type="url"
-                required
-                placeholder="https://your-domain.com/api"
-                autoComplete="url"
-                className="mt-2 h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
-              />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
               Cloud admin email
               <input
                 name="cloudEmail"
@@ -315,8 +303,8 @@ function SettingsPage() {
               />
             </label>
             <p className="text-xs text-slate-500">
-              The password is sent only to the API URL you enter and is not saved.
-              The device token is encrypted with Windows secure storage.
+              The password is sent to the configured pharmacy service and is not
+              saved. The device token is encrypted with Windows secure storage.
             </p>
             <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
               <button
