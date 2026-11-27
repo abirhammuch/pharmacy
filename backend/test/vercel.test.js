@@ -31,6 +31,54 @@ test("Vercel API app reports missing database configuration", async () => {
   });
 });
 
+test("Vercel API app allows the deployed frontend login preflight", async () => {
+  const response = await fetch(`${baseUrl}/api/users/login`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://pharmacymgt-nine.vercel.app",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type,authorization",
+    },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(
+    response.headers.get("access-control-allow-origin"),
+    "https://pharmacymgt-nine.vercel.app",
+  );
+  assert.deepEqual(
+    response.headers
+      .get("access-control-allow-methods")
+      .split(",")
+      .map((method) => method.trim()),
+    ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  );
+  assert.deepEqual(
+    response.headers
+      .get("access-control-allow-headers")
+      .split(",")
+      .map((header) => header.trim().toLowerCase()),
+    ["content-type", "authorization"],
+  );
+});
+
+test("Vercel API app applies CORS to login responses", async () => {
+  const response = await fetch(`${baseUrl}/api/users/login`, {
+    method: "POST",
+    headers: {
+      Origin: "https://pharmacymgt-nine.vercel.app",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email: "test@example.com", password: "test" }),
+  });
+
+  assert.equal(response.status, 503);
+  assert.equal(
+    response.headers.get("access-control-allow-origin"),
+    "https://pharmacymgt-nine.vercel.app",
+  );
+});
+
 test("Vercel API app ignores browser favicon requests", async () => {
   const response = await fetch(`${baseUrl}/favicon.ico`);
 

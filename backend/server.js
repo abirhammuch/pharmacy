@@ -38,6 +38,7 @@ export function createApp({
   connectToMongo = false,
 } = {}) {
   const allowedOrigins = new Set([
+    "https://pharmacymgt-nine.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:5001",
@@ -59,6 +60,8 @@ export function createApp({
         }
         return callback(new Error("Origin is not allowed by CORS"));
       },
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
     }),
   );
   app.use(express.json({ limit: "1mb" }));
