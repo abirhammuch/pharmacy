@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 
 export const AppContext = createContext(null);
 
@@ -18,6 +18,8 @@ function getTokenExpiration(token) {
 
 export function AppContextProvider({ children }) {
   const [authWarning, setAuthWarning] = useState("");
+  const [toast, setToast] = useState(null);
+  const toastSequence = useRef(0);
   const [auth, setAuth] = useState(() => {
     const savedUser = localStorage.getItem("pharmacyUser");
     let user = null;
@@ -64,6 +66,16 @@ export function AppContextProvider({ children }) {
     setAuthWarning("");
   };
 
+  const showToast = useCallback((type, message) => {
+    if (!message) return;
+    toastSequence.current += 1;
+    setToast({ id: toastSequence.current, type, message });
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToast((current) => (current?.id === id ? null : current));
+  }, []);
+
   useEffect(() => {
     if (!auth.token) return undefined;
     const expiresAt = getTokenExpiration(auth.token);
@@ -87,8 +99,11 @@ export function AppContextProvider({ children }) {
     userLogin,
     auth,
     authWarning,
+    toast,
     login,
     logout,
+    showToast,
+    dismissToast,
   };
 
   return <AppContext.Provider value={values}>{children}</AppContext.Provider>;

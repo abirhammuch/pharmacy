@@ -53,7 +53,7 @@ async function readJsonResponse(response) {
 }
 
 function ExpensesPage() {
-  const { auth } = useContext(AppContext);
+  const { auth, showToast } = useContext(AppContext);
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -194,8 +194,13 @@ function ExpensesPage() {
       setShowForm(false);
       setEditingExpense(null);
       formElement.reset();
+      showToast(
+        "success",
+        `${editingExpense ? "Expense updated" : "Expense added"} successfully.`,
+      );
     } catch (requestError) {
       setError(requestError.message);
+      showToast("error", requestError.message);
     } finally {
       setSaving(false);
     }
@@ -230,8 +235,10 @@ function ExpensesPage() {
         current.filter((item) => item._id !== expense._id),
       );
       setCurrentPage(1);
+      showToast("success", data.message || "Expense deleted successfully.");
     } catch (requestError) {
       setError(requestError.message);
+      showToast("error", requestError.message);
     } finally {
       setDeletingId("");
     }

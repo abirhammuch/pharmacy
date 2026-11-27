@@ -23,7 +23,7 @@ async function readJsonResponse(response) {
 }
 
 function SellMedicinePage({ onNavigate }) {
-  const { auth } = useContext(AppContext);
+  const { auth, showToast } = useContext(AppContext);
   const [drugs, setDrugs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saleError, setSaleError] = useState("");
@@ -200,6 +200,7 @@ function SellMedicinePage({ onNavigate }) {
       setCart([]);
       localStorage.removeItem("pharmacyPendingSale");
       setSuccess(`${sale.saleId} recorded successfully`);
+      showToast("success", `Sale ${sale.saleId} recorded successfully.`);
 
       try {
         const inventoryResponse = await fetch(apiUrl("/medicines"), {
@@ -213,12 +214,14 @@ function SellMedicinePage({ onNavigate }) {
         }
         if (Array.isArray(inventoryData)) setDrugs(inventoryData);
       } catch {
-        setSaleError(
-          "Sale recorded successfully, but inventory could not be refreshed. Reload the page to see current stock.",
-        );
+        const message =
+          "Sale recorded successfully, but inventory could not be refreshed. Reload the page to see current stock.";
+        setSaleError(message);
+        showToast("error", message);
       }
     } catch (requestError) {
       setSaleError(requestError.message);
+      showToast("error", requestError.message);
     } finally {
       setProcessing(false);
     }

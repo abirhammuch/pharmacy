@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
+import ToastViewport from "../components/ToastViewport";
 
 function AdminLayout({ children, activePage, onNavigate }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -17,6 +18,7 @@ function AdminLayout({ children, activePage, onNavigate }) {
         <Header onMenuClick={() => setIsSidebarOpen(true)} />
         <main className="p-4 sm:p-6">{children}</main>
       </div>
+      <ToastViewport />
     </div>
   );
 }

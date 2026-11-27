@@ -69,7 +69,7 @@ function matchesPurchaseDate(recordedAt, filter, startDate, endDate) {
 }
 
 function AddMedicinePage() {
-  const { auth } = useContext(AppContext);
+  const { auth, showToast } = useContext(AppContext);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -175,8 +175,10 @@ function AddMedicinePage() {
       setCurrentPage(1);
       setShowPurchaseForm(false);
       window.dispatchEvent(new CustomEvent("pharmacy:inventory-changed"));
+      showToast("success", "Purchase recorded successfully.");
     } catch (requestError) {
       setSaveError(requestError.message);
+      showToast("error", requestError.message);
     } finally {
       setSaving(false);
     }

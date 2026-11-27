@@ -11,7 +11,7 @@ import { AppContext } from "../context/AppContext";
 import { apiUrl } from "../lib/api";
 
 function SettingsPage() {
-  const { auth, authWarning } = useContext(AppContext);
+  const { auth, authWarning, showToast } = useContext(AppContext);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -50,9 +50,13 @@ function SettingsPage() {
       });
       formElement.reset();
       setSyncMessage(result.message);
+      showToast("success", result.message);
       await refreshSyncStatus();
     } catch (requestError) {
-      setSyncError(requestError.message || "Unable to connect cloud synchronization.");
+      const message =
+        requestError.message || "Unable to connect cloud synchronization.";
+      setSyncError(message);
+      showToast("error", message);
     } finally {
       setSyncLoading(false);
     }
@@ -66,12 +70,17 @@ function SettingsPage() {
       const status = await window.pharmacyDesktop.syncNow(auth.token);
       setSyncStatus(status);
       if (status.status === "error") {
-        setSyncError(status.lastError || "Synchronization failed.");
+        const message = status.lastError || "Synchronization failed.";
+        setSyncError(message);
+        showToast("error", message);
       } else {
         setSyncMessage("Synchronization check completed.");
+        showToast("success", "Synchronization check completed.");
       }
     } catch (requestError) {
-      setSyncError(requestError.message || "Unable to synchronize now.");
+      const message = requestError.message || "Unable to synchronize now.";
+      setSyncError(message);
+      showToast("error", message);
     } finally {
       setSyncLoading(false);
     }
@@ -84,9 +93,13 @@ function SettingsPage() {
     try {
       const result = await window.pharmacyDesktop.disconnectCloud(auth.token);
       setSyncMessage(result.message);
+      showToast("success", result.message);
       await refreshSyncStatus();
     } catch (requestError) {
-      setSyncError(requestError.message || "Unable to disconnect cloud synchronization.");
+      const message =
+        requestError.message || "Unable to disconnect cloud synchronization.";
+      setSyncError(message);
+      showToast("error", message);
     } finally {
       setSyncLoading(false);
     }
@@ -131,10 +144,16 @@ function SettingsPage() {
         throw new Error("The server returned an invalid response.");
       }
       if (!response.ok) throw new Error(data.message || "Unable to retry operation.");
-      await window.pharmacyDesktop.syncNow(auth.token);
+      const status = await window.pharmacyDesktop.syncNow(auth.token);
+      if (status.status === "error") {
+        throw new Error(status.lastError || "Synchronization failed.");
+      }
       await refreshSyncStatus();
+      showToast("success", "Conflict retry synchronized successfully.");
     } catch (requestError) {
-      setSyncError(requestError.message || "Unable to retry operation.");
+      const message = requestError.message || "Unable to retry operation.";
+      setSyncError(message);
+      showToast("error", message);
     } finally {
       setSyncLoading(false);
     }
@@ -172,6 +191,7 @@ function SettingsPage() {
     setSuccess("");
     if (newPassword !== confirmPassword) {
       setError("New password and confirmation do not match.");
+      showToast("error", "New password and confirmation do not match.");
       return;
     }
 
@@ -201,12 +221,14 @@ function SettingsPage() {
 
       formElement.reset();
       setSuccess(data.message);
+      showToast("success", data.message);
     } catch (requestError) {
-      setError(
+      const message =
         requestError.message === "Failed to fetch"
           ? "Cannot reach the server. Make sure the backend is running."
-          : requestError.message,
-      );
+          : requestError.message;
+      setError(message);
+      showToast("error", message);
     } finally {
       setSaving(false);
     }

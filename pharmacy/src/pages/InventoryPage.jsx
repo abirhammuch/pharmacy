@@ -55,7 +55,7 @@ function InventoryPage({
   title = "Inventory",
   showOutOfStock = false,
 }) {
-  const { auth } = useContext(AppContext);
+  const { auth, showToast } = useContext(AppContext);
   const [drugs, setDrugs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -241,8 +241,10 @@ function InventoryPage({
           ),
       );
       setEditingDrug(null);
+      showToast("success", `${data.name} updated successfully.`);
     } catch (requestError) {
       setActionError(requestError.message);
+      showToast("error", requestError.message);
     } finally {
       setActionLoading(false);
     }
@@ -267,8 +269,10 @@ function InventoryPage({
         current.filter((drug) => drug._id !== deletingDrug._id),
       );
       setDeletingDrug(null);
+      showToast("success", data.message || "Medicine deleted successfully.");
     } catch (requestError) {
       setActionError(requestError.message);
+      showToast("error", requestError.message);
     } finally {
       setActionLoading(false);
     }

@@ -14,7 +14,7 @@ import { AppContext } from "../context/AppContext";
 import { apiUrl } from "../lib/api";
 
 function CustomersPage() {
-  const { auth } = useContext(AppContext);
+  const { auth, showToast } = useContext(AppContext);
   const location = useLocation();
   const isCustomersPage = location.pathname === "/customers";
   const [sales, setSales] = useState([]);
@@ -124,14 +124,17 @@ function CustomersPage() {
           ),
         );
         setSellerSuccess(`${data.name} was updated successfully.`);
+        showToast("success", `${data.name} was updated successfully.`);
         setEditingSeller(null);
       } else {
         setSellers((current) => [data, ...current]);
         setSellerSuccess(`${data.name} was added successfully.`);
+        showToast("success", `${data.name} was added successfully.`);
       }
       formElement.reset();
     } catch (error) {
       setSellerError(error.message);
+      showToast("error", error.message);
     } finally {
       setSellerLoading(false);
     }
@@ -169,9 +172,11 @@ function CustomersPage() {
         setEditingSeller(null);
       }
       setSellerSuccess(data.message);
+      showToast("success", data.message || "Seller deleted successfully.");
       setDeletingSeller(null);
     } catch (error) {
       setSellerError(error.message);
+      showToast("error", error.message);
     } finally {
       setSellerLoading(false);
     }
@@ -208,8 +213,15 @@ function CustomersPage() {
           ? `${seller.name} can sign in and sell again.`
           : `${seller.name} is temporarily restricted from signing in and selling.`,
       );
+      showToast(
+        "success",
+        active
+          ? `${seller.name} access restored.`
+          : `${seller.name} access restricted.`,
+      );
     } catch (error) {
       setSellerError(error.message);
+      showToast("error", error.message);
     } finally {
       setSellerLoading(false);
     }
