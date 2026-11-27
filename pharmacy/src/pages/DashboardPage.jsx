@@ -12,6 +12,13 @@ import {
 import { AppContext } from "../context/AppContext";
 import { apiUrl } from "../lib/api";
 
+function formatCompactRevenue(revenue) {
+  return revenue.toLocaleString(undefined, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+}
+
 function DashboardPage({ onNavigate }) {
   const { auth } = useContext(AppContext);
   const [drugs, setDrugs] = useState([]);
@@ -194,20 +201,30 @@ function DashboardPage({ onNavigate }) {
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="font-bold text-slate-900">Last 7 days</h2>
-            <div className="mt-5 flex h-48 items-end gap-2 sm:gap-4">
+            <h2 className="font-bold text-slate-900">
+              Revenue and units sold · last 7 days
+            </h2>
+            <div className="mt-5 flex h-60 items-end gap-2 sm:gap-4">
               {analytics.map((day) => (
                 <div
                   key={day.dateLabel}
                   className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
                 >
+                  <div
+                    className="text-center text-[9px] leading-tight text-slate-600"
+                    title={`ETB ${day.revenue.toLocaleString()} · ${day.units} units`}
+                  >
+                    <p className="whitespace-nowrap">
+                      ETB {formatCompactRevenue(day.revenue)}
+                    </p>
+                    <p className="mt-0.5 whitespace-nowrap">{day.units} units</p>
+                  </div>
                   <div className="flex h-40 w-full items-end rounded-lg bg-slate-50">
                     <div
                       className="w-full rounded-t-md bg-green-500"
                       style={{
                         height: `${day.revenue ? Math.max(5, (day.revenue / maxRevenue) * 100) : 2}%`,
                       }}
-                      title={`ETB ${day.revenue.toLocaleString()}`}
                     />
                   </div>
                   <span className="text-xs font-medium text-slate-600">
@@ -335,7 +352,7 @@ function DashboardPage({ onNavigate }) {
                 Sales analytics
               </h2>
               <p className="mt-1 text-xs text-slate-500">
-                Revenue trend over the last 7 days
+                Daily revenue and units sold over the last 7 days
               </p>
             </div>
             <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
@@ -355,15 +372,25 @@ function DashboardPage({ onNavigate }) {
                       key={day.dateLabel}
                       className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
                     >
-                      <div className="group relative flex h-[210px] w-full items-end justify-center rounded-lg bg-slate-50">
+                      <div className="group relative flex h-[210px] w-full flex-col items-center rounded-lg bg-slate-50 px-1 pt-2">
                         <div
-                          className="w-full max-w-12 rounded-t-md bg-green-500 transition-all duration-500 group-hover:bg-green-600"
-                          style={{
-                            height: `${day.revenue > 0 ? Math.max(8, (day.revenue / maxRevenue) * 100) : 2}%`,
-                          }}
-                        />
-                        <div className="pointer-events-none absolute bottom-full mb-2 hidden whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block">
-                          ETB {day.revenue.toLocaleString()} · {day.units} units
+                          className="text-center text-[9px] leading-tight text-slate-600"
+                          title={`ETB ${day.revenue.toLocaleString()} · ${day.units} units`}
+                        >
+                          <p className="whitespace-nowrap">
+                            ETB {formatCompactRevenue(day.revenue)}
+                          </p>
+                          <p className="mt-0.5 whitespace-nowrap">
+                            {day.units} units
+                          </p>
+                        </div>
+                        <div className="flex min-h-0 w-full flex-1 items-end justify-center">
+                          <div
+                            className="w-full max-w-12 rounded-t-md bg-green-500 transition-all duration-500 group-hover:bg-green-600"
+                            style={{
+                              height: `${day.revenue > 0 ? Math.max(8, (day.revenue / maxRevenue) * 100) : 2}%`,
+                            }}
+                          />
                         </div>
                       </div>
                       <div className="text-center">
