@@ -1,7 +1,7 @@
 {
   "name": "pharmacy",
   "private": true,
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Wereb Pharmacy management application",
   "author": "Wereb Pharmacy",
   "type": "module",
@@ -26,12 +26,12 @@
     "appId": "com.wereb.pharmacy",
     "productName": "Wereb Pharmacy",
     "directories": {
-      "output": "release-0.0.4"
+      "output": "release-0.0.5"
     },
     "files": [
       "dist/**/*",
       "desktop/**/*",
-      "public/pharmacy.ico",
+      "public/pharmacy1.ico",
       "package.json"
     ],
     "extraResources": [
@@ -57,7 +57,7 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "public/pharmacy.ico"
+      "icon": "public/pharmacy1.ico"
     },
     "nsis": {
       "oneClick": false,

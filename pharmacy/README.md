@@ -98,7 +98,7 @@ with Atlas credentials, a unique `JWT_SECRET`, and `ADMIN_EMAIL` /
 `ADMIN_PASSWORD`. Create the first cloud administrator once by posting to
 `/api/users/admin/register`; this endpoint is disabled after an admin exists.
 
-The Windows installer is written to `pharmacy/release-0.0.2/`. The build checks
+The Windows installer is written to `pharmacy/release-0.0.5/`. The build checks
 that every backend production dependency resolves before packaging. Electron runs the
 existing Express API on `127.0.0.1:5001`, serves the production Vite build, and
 uses context isolation, a sandboxed renderer, disabled Node integration, and a
