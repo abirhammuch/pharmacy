@@ -149,7 +149,7 @@ function createWindow() {
     minWidth: 360,
     minHeight: 600,
     title: "Wereb Pharmacy",
-    icon: path.join(currentDirectory, "..", "public", "pharmacy1.ico"),
+    icon: path.join(currentDirectory, "..", "public", "pharmacy-icon.png"),
     webPreferences: {
       preload: path.join(currentDirectory, "preload.cjs"),
       contextIsolation: true,
