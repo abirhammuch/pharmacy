@@ -20,7 +20,7 @@ function CustomersPage() {
   const [sales, setSales] = useState([]);
   const [search, setSearch] = useState("");
   const [sellers, setSellers] = useState([]);
-  const [showSellerForm, setShowSellerForm] = useState(true);
+  const [showSellerForm, setShowSellerForm] = useState(false);
   const [sellerLoading, setSellerLoading] = useState(false);
   const [sellerError, setSellerError] = useState("");
   const [sellerSuccess, setSellerSuccess] = useState("");
@@ -89,12 +89,16 @@ function CustomersPage() {
     const form = new FormData(formElement);
     const sellerToEdit = editingSeller;
     const password = String(form.get("password") || "");
+    const role = String(form.get("role") || "seller");
     const payload = {
       name: String(form.get("name") || "").trim(),
       email: String(form.get("email") || "").trim(),
     };
     if (!sellerToEdit || password) {
       payload.password = password;
+    }
+    if (!sellerToEdit) {
+      payload.role = role;
     }
 
     try {
@@ -113,7 +117,7 @@ function CustomersPage() {
       if (!response.ok)
         throw new Error(
           data.message ||
-            (sellerToEdit ? "Unable to update seller." : "Unable to add seller."),
+            (sellerToEdit ? "Unable to update seller." : "Unable to add account."),
         );
 
       if (sellerToEdit) {
@@ -128,8 +132,13 @@ function CustomersPage() {
         setEditingSeller(null);
       } else {
         setSellers((current) => [data, ...current]);
-        setSellerSuccess(`${data.name} was added successfully.`);
-        showToast("success", `${data.name} was added successfully.`);
+        const accountType = data.role === "admin" ? "Admin" : "Seller";
+        setSellerSuccess("");
+        setShowSellerForm(false);
+        showToast(
+          "success",
+          `${accountType} account for ${data.name} added successfully.`,
+        );
       }
       formElement.reset();
     } catch (error) {
@@ -285,7 +294,7 @@ function CustomersPage() {
           <p className="mt-1 text-sm text-slate-500">
             {isCustomersPage
               ? "View customer purchases and the seller responsible for each sale."
-              : "Manage pharmacy seller accounts."}
+              : "Manage pharmacy administrator and seller accounts."}
           </p>
         </div>
         {auth.user?.role === "admin" && !isCustomersPage && (
@@ -300,7 +309,7 @@ function CustomersPage() {
             className="inline-flex h-11 items-center gap-2 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-green-700"
           >
             <Plus size={18} />
-            Add Seller
+            Add account
           </button>
         )}
       </div>
@@ -326,12 +335,14 @@ function CustomersPage() {
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="font-bold text-slate-900">
-                {editingSeller ? "Edit seller account" : "Add new seller"}
+                {editingSeller
+                  ? "Edit seller account"
+                  : "Add new pharmacy account"}
               </h2>
               <p className="mt-1 text-xs text-slate-500">
                 {editingSeller
                   ? "Update the seller's name, username, or password."
-                  : "Create an account for pharmacy sales staff."}
+                  : "Create a seller or administrator account."}
               </p>
             </div>
             <button
@@ -392,6 +403,19 @@ function CustomersPage() {
                 className="mt-2 h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-green-500"
               />
             </label>
+            {!editingSeller && (
+              <label className="text-sm font-medium text-slate-700">
+                Account role
+                <select
+                  name="role"
+                  defaultValue="seller"
+                  className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-green-500"
+                >
+                  <option value="seller">Seller</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+            )}
             <label className="text-sm font-medium text-slate-700">
               {editingSeller ? "New password (optional)" : "Password"}
               <input
@@ -418,7 +442,7 @@ function CustomersPage() {
                   ? "Saving..."
                   : editingSeller
                     ? "Update Seller"
-                    : "Add Seller"}
+                    : "Create account"}
               </button>
             </div>
           </form>
@@ -428,9 +452,9 @@ function CustomersPage() {
       {auth.user?.role === "admin" && !isCustomersPage && (
         <section className="mb-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-200 px-5 py-4">
-            <h2 className="font-bold text-slate-900">Sellers</h2>
+            <h2 className="font-bold text-slate-900">Accounts</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Seller accounts that can access the point of sale.
+              Administrator and seller accounts for this pharmacy.
             </p>
           </div>
           {sellers.length > 0 ? (
@@ -441,7 +465,13 @@ function CustomersPage() {
                   className="flex items-center justify-between gap-4 px-5 py-4"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="grid h-9 w-9 place-items-center rounded-full bg-green-50 text-sm font-bold text-green-700">
+                    <div
+                      className={`grid h-9 w-9 place-items-center rounded-full text-sm font-bold ${
+                        seller.role === "admin"
+                          ? "bg-blue-50 text-blue-700"
+                          : "bg-green-50 text-green-700"
+                      }`}
+                    >
                       {seller.name.charAt(0).toUpperCase()}
                     </div>
                     <div>
@@ -449,71 +479,74 @@ function CustomersPage() {
                         {seller.name}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        {seller.email}
+                        {seller.email} ·{" "}
+                        {seller.role === "admin" ? "Admin" : "Seller"}
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        seller.active === false
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-green-50 text-green-700"
-                      }`}
-                    >
-                      {seller.active === false ? "Restricted" : "Active"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleSellerAccess(seller)}
-                      disabled={sellerLoading}
-                      className={`rounded-lg px-2.5 py-2 text-xs font-semibold disabled:opacity-50 ${
-                        seller.active === false
-                          ? "text-green-700 hover:bg-green-50"
-                          : "text-amber-700 hover:bg-amber-50"
-                      }`}
-                      aria-label={
-                        seller.active === false
-                          ? `Restore access for ${seller.name}`
-                          : `Temporarily restrict ${seller.name}`
-                      }
-                    >
-                      {seller.active === false ? "Restore access" : "Restrict"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingSeller(seller);
-                        setShowSellerForm(true);
-                        setSellerError("");
-                        setSellerSuccess("");
-                      }}
-                      disabled={sellerLoading}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-green-50 hover:text-green-700 disabled:opacity-50"
-                      aria-label={`Edit ${seller.name}`}
-                    >
-                      <Edit3 size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeletingSeller(seller);
-                        setSellerError("");
-                        setSellerSuccess("");
-                      }}
-                      disabled={sellerLoading}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-                      aria-label={`Delete ${seller.name}`}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
+                  {seller.role === "seller" && (
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          seller.active === false
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-green-50 text-green-700"
+                        }`}
+                      >
+                        {seller.active === false ? "Restricted" : "Active"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleSellerAccess(seller)}
+                        disabled={sellerLoading}
+                        className={`rounded-lg px-2.5 py-2 text-xs font-semibold disabled:opacity-50 ${
+                          seller.active === false
+                            ? "text-green-700 hover:bg-green-50"
+                            : "text-amber-700 hover:bg-amber-50"
+                        }`}
+                        aria-label={
+                          seller.active === false
+                            ? `Restore access for ${seller.name}`
+                            : `Temporarily restrict ${seller.name}`
+                        }
+                      >
+                        {seller.active === false ? "Restore access" : "Restrict"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingSeller(seller);
+                          setShowSellerForm(true);
+                          setSellerError("");
+                          setSellerSuccess("");
+                        }}
+                        disabled={sellerLoading}
+                        className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-green-50 hover:text-green-700 disabled:opacity-50"
+                        aria-label={`Edit ${seller.name}`}
+                      >
+                        <Edit3 size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeletingSeller(seller);
+                          setSellerError("");
+                          setSellerSuccess("");
+                        }}
+                        disabled={sellerLoading}
+                        className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                        aria-label={`Delete ${seller.name}`}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           ) : (
             <div className="px-5 py-8 text-center text-sm text-slate-500">
-              No seller accounts yet.
+              No accounts yet.
             </div>
           )}
         </section>

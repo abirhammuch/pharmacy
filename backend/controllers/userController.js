@@ -98,7 +98,7 @@ export async function getSellers(req, res, next) {
   }
 
   try {
-    const sellers = await User.find({ role: "seller" })
+    const sellers = await User.find({ role: { $in: ["seller", "admin"] } })
       .select("name email role active createdAt")
       .sort({ createdAt: -1 });
     return res.json(sellers);
@@ -113,6 +113,7 @@ export async function createSeller(req, res, next) {
   }
 
   const { name, email, password } = req.body ?? {};
+  const role = req.body?.role ?? "seller";
 
   if (
     typeof name !== "string" ||
@@ -120,11 +121,12 @@ export async function createSeller(req, res, next) {
     typeof email !== "string" ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
     typeof password !== "string" ||
-    password.length < 6
+    password.length < 6 ||
+    !["admin", "seller"].includes(role)
   ) {
     return res.status(400).json({
       message:
-        "Name, a valid email, and a password of at least 6 characters are required",
+        "Name, a valid email, a password of at least 6 characters, and a valid account role are required",
     });
   }
 
@@ -133,7 +135,7 @@ export async function createSeller(req, res, next) {
       name: name.trim(),
       email: email.trim().toLowerCase(),
       password,
-      role: "seller",
+      role,
       offlineAuthorizedUntil: offlineGrantExpiry(req),
     });
 

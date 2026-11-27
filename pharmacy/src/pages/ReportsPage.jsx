@@ -27,6 +27,21 @@ const statusStyles = {
 };
 const reportDate = new Date();
 
+function getMedicineName(item, medicines) {
+  const itemIds = [
+    item.medicineId,
+    item.cloudMedicineId,
+    typeof item.medicine === "string" ? item.medicine : item.medicine?._id,
+  ].filter(Boolean).map(String);
+  const medicine = medicines.find(
+    (drug) =>
+      itemIds.includes(String(drug._id || "")) ||
+      itemIds.includes(String(drug.legacyId || "")) ||
+      itemIds.includes(String(drug.cloudMedicineId || "")),
+  );
+  return medicine?.name || item.name || "Unknown medicine";
+}
+
 function ReportsPage() {
   const { auth } = useContext(AppContext);
   const [period, setPeriod] = useState("This month");
@@ -187,6 +202,7 @@ function ReportsPage() {
       filteredSales.flatMap((sale) =>
         (sale.items || []).map((item, index) => ({
           ...item,
+          name: getMedicineName(item, drugs),
           saleId: sale.saleId,
           saleIdKey: sale._id || sale.saleId,
           date: sale.date,
@@ -195,7 +211,7 @@ function ReportsPage() {
           itemIndex: index,
         })),
       ),
-    [filteredSales],
+    [filteredSales, drugs],
   );
   const totalPages = Math.max(1, Math.ceil(soldItems.length / pageSize));
   const pageStart = (currentPage - 1) * pageSize;
@@ -274,7 +290,7 @@ function ReportsPage() {
         sale.date,
         sale.soldBy?.name || "Unknown seller",
         sale.paymentMethod,
-        item.name,
+        getMedicineName(item, drugs),
         item.quantity,
         item.price,
         item.subtotal,

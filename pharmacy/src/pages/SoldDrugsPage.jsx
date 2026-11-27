@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   PackageSearch,
   Search,
   ShoppingBag,
@@ -11,9 +12,25 @@ import {
 import { AppContext } from "../context/AppContext";
 import { apiUrl } from "../lib/api";
 
+function getMedicineName(item, medicines) {
+  const itemIds = [
+    item.medicineId,
+    item.cloudMedicineId,
+    typeof item.medicine === "string" ? item.medicine : item.medicine?._id,
+  ].filter(Boolean).map(String);
+  const medicine = medicines.find(
+    (drug) =>
+      itemIds.includes(String(drug._id || "")) ||
+      itemIds.includes(String(drug.legacyId || "")) ||
+      itemIds.includes(String(drug.cloudMedicineId || "")),
+  );
+  return medicine?.name || item.name || "Unknown medicine";
+}
+
 function SoldDrugsPage() {
   const { auth } = useContext(AppContext);
   const [sales, setSales] = useState([]);
+  const [medicines, setMedicines] = useState([]);
   const [search, setSearch] = useState("");
   const [sellerFilter, setSellerFilter] = useState("all");
   const [startDate, setStartDate] = useState("");
@@ -32,16 +49,27 @@ function SoldDrugsPage() {
         const tokenKey =
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
-        const response = await fetch(apiUrl("/sales?all=true"), {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
+        const headers = { Authorization: `Bearer ${token}` };
+        const [salesResponse, medicinesResponse] = await Promise.all([
+          fetch(apiUrl("/sales?all=true"), { headers }),
+          fetch(apiUrl("/medicines"), { headers }),
+        ]);
+        const [salesData, medicinesData] = await Promise.all([
+          salesResponse.json(),
+          medicinesResponse.json(),
+        ]);
 
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to load sold drugs.");
+        if (!salesResponse.ok) {
+          throw new Error(salesData.message || "Unable to load sold drugs.");
+        }
+        if (!medicinesResponse.ok) {
+          throw new Error(
+            medicinesData.message || "Unable to load medicine names.",
+          );
         }
 
-        setSales(Array.isArray(data) ? data : []);
+        setSales(Array.isArray(salesData) ? salesData : []);
+        setMedicines(Array.isArray(medicinesData) ? medicinesData : []);
       } catch (requestError) {
         setError(requestError.message);
       } finally {
@@ -59,6 +87,7 @@ function SoldDrugsPage() {
       .flatMap((sale) =>
         (sale.items || []).map((item) => ({
           ...item,
+          name: getMedicineName(item, medicines),
           saleId: sale.saleId,
           date: sale.date,
           paymentMethod: sale.paymentMethod,
@@ -91,7 +120,7 @@ function SoldDrugsPage() {
           matchesEnd
         );
       });
-  }, [sales, search, sellerFilter, startDate, endDate]);
+  }, [sales, medicines, search, sellerFilter, startDate, endDate]);
 
   const sellers = useMemo(() => {
     const uniqueSellers = new Map();
@@ -130,6 +159,49 @@ function SoldDrugsPage() {
     0,
   );
 
+  const exportCsv = () => {
+    const headers = [
+      "Medicine",
+      "Sale ID",
+      "Quantity",
+      "Unit price",
+      "Subtotal",
+      "Payment method",
+      "Sold by",
+      "Date",
+    ];
+    const rows = soldItems.map((item) => [
+      item.name,
+      item.saleId,
+      item.quantity,
+      item.price,
+      item.subtotal,
+      item.paymentMethod,
+      item.soldBy,
+      item.date,
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row
+          .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`)
+          .join(","),
+      )
+      .join("\n");
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+    );
+    const link = document.createElement("a");
+    const now = new Date();
+    const timestamp = `${now.toISOString().slice(0, 10)}_${now
+      .toTimeString()
+      .slice(0, 8)
+      .replaceAll(":", "-")}`;
+    link.href = url;
+    link.download = `sold-drugs_${timestamp}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="mx-auto max-w-[1440px]">
       <div className="mb-6">
@@ -167,11 +239,23 @@ function SoldDrugsPage() {
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4">
-          <div>
-            <h2 className="font-bold text-slate-900">Sold medicines</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Individual medicines recorded in completed sales
-            </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-bold text-slate-900">Sold medicines</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Individual medicines recorded in completed sales
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={loading || Boolean(error) || soldItems.length === 0}
+              aria-label="Export all filtered sold drugs as CSV"
+              className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+            >
+              <Download size={15} />
+              Export CSV
+            </button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="relative sm:col-span-2 xl:col-span-1">
