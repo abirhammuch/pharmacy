@@ -145,6 +145,7 @@ export async function createSale(req, res, next) {
             quantity,
             price,
             subtotal: quantity * price,
+            purchaseCostAtSale: Number(medicine.purchasePrice),
           });
           medicineStates.set(medicineId, {
             quantityAfter: medicine.quantity - quantity,

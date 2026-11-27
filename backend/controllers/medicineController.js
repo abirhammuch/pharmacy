@@ -127,6 +127,7 @@ export async function createMedicine(req, res, next) {
                 quantityChange: medicine.quantity,
                 quantityBefore: 0,
                 quantityAfter: medicine.quantity,
+                unitCost: Number(medicine.purchasePrice),
                 performedBy: req.auth.sub,
               },
             ],
@@ -199,6 +200,10 @@ export async function updateMedicine(req, res, next) {
               quantityChange: medicine.quantity - quantityBefore,
               quantityBefore,
               quantityAfter: medicine.quantity,
+              unitCost:
+                medicine.quantity > quantityBefore
+                  ? Number(medicine.purchasePrice)
+                  : 0,
               performedBy: req.auth.sub,
             },
           ],

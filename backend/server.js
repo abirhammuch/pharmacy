@@ -9,6 +9,7 @@ import medicineRoutes from "./routes/medicineRoutes.js";
 import saleRoutes from "./routes/saleRoutes.js";
 import expenseRoutes from "./routes/expenseRoutes.js";
 import syncRoutes from "./routes/syncRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
 
 const backendDirectory = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(backendDirectory, ".env") });
@@ -85,6 +86,7 @@ export function createApp({
   app.use("/api/sales", saleRoutes);
   app.use("/api/expenses", expenseRoutes);
   app.use("/api/sync", syncRoutes);
+  app.use("/api/reports", reportRoutes);
 
   app.get("/healthz", (req, res) => {
     const databaseReady = mongoose.connection.readyState === 1;

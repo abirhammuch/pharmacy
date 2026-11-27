@@ -1,15 +1,14 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  CalendarDays,
   Download,
   Printer,
   TrendingUp,
-  Boxes,
   ChevronLeft,
   ChevronRight,
-  CircleDollarSign,
   ShoppingCart,
+  Package,
+  Banknote,
+  Receipt,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import { apiUrl } from "../lib/api";
@@ -36,6 +35,13 @@ function ReportsPage() {
   const [endDate, setEndDate] = useState("");
   const [drugs, setDrugs] = useState([]);
   const [sales, setSales] = useState([]);
+  const [summary, setSummary] = useState({
+    itemsSold: 0,
+    revenue: 0,
+    profit: 0,
+    expenses: 0,
+    purchases: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -51,13 +57,23 @@ function ReportsPage() {
           auth.user?.role === "admin" ? "admintokn" : "sellertokn";
         const token = localStorage.getItem(tokenKey);
         const headers = { Authorization: `Bearer ${token}` };
-        const [medicineResponse, salesResponse] = await Promise.all([
+        const summaryParams = new URLSearchParams({ period });
+        if (sellerFilter !== "all") {
+          summaryParams.set("sellerId", sellerFilter);
+        }
+        if (period === "Custom range") {
+          if (startDate) summaryParams.set("startDate", startDate);
+          if (endDate) summaryParams.set("endDate", endDate);
+        }
+        const [medicineResponse, salesResponse, summaryResponse] = await Promise.all([
           fetch(apiUrl("/medicines"), { headers }),
           fetch(apiUrl("/sales?all=true"), { headers }),
+          fetch(apiUrl(`/reports/summary?${summaryParams.toString()}`), { headers }),
         ]);
-        const [medicineData, salesData] = await Promise.all([
+        const [medicineData, salesData, summaryData] = await Promise.all([
           medicineResponse.json(),
           salesResponse.json(),
+          summaryResponse.json(),
         ]);
 
         if (!medicineResponse.ok) {
@@ -68,9 +84,19 @@ function ReportsPage() {
         if (!salesResponse.ok) {
           throw new Error(salesData.message || "Unable to load sales report.");
         }
+        if (!summaryResponse.ok) {
+          throw new Error(summaryData.message || "Unable to load report summary.");
+        }
 
         setDrugs(Array.isArray(medicineData) ? medicineData : []);
         setSales(Array.isArray(salesData) ? salesData : []);
+        setSummary({
+          itemsSold: Number(summaryData.itemsSold || 0),
+          revenue: Number(summaryData.revenue || 0),
+          profit: Number(summaryData.profit || 0),
+          expenses: Number(summaryData.expenses || 0),
+          purchases: Number(summaryData.purchases || 0),
+        });
       } catch (requestError) {
         setError(
           requestError.message === "Failed to fetch"
@@ -83,7 +109,7 @@ function ReportsPage() {
     };
 
     loadReportData();
-  }, [auth.user?.role]);
+  }, [auth.user?.role, period, startDate, endDate, sellerFilter]);
 
   const sellers = useMemo(() => {
     const uniqueSellers = new Map();
@@ -106,12 +132,18 @@ function ReportsPage() {
     return sales.filter((sale) => {
       const saleDate = new Date(sale.date);
       if (Number.isNaN(saleDate.getTime())) return false;
+      if (["cancelled", "reversed"].includes(sale.status)) return false;
       const saleSellerId = sale.soldBy?._id || "unknown";
       if (sellerFilter !== "all" && saleSellerId !== sellerFilter) {
         return false;
       }
       if (period === "Today") {
         return saleDate.toDateString() === reportDate.toDateString();
+      }
+      if (period === "Yesterday") {
+        const yesterday = new Date(reportDate);
+        yesterday.setDate(yesterday.getDate() - 1);
+        return saleDate.toDateString() === yesterday.toDateString();
       }
       if (period === "This week") {
         return saleDate >= weekStart && saleDate < nextWeekStart;
@@ -146,15 +178,6 @@ function ReportsPage() {
     });
   }, [sales, period, sellerFilter, startDate, endDate]);
 
-  const soldUnits = filteredSales.reduce(
-    (sum, sale) =>
-      sum +
-      (sale.items || []).reduce(
-        (itemSum, item) => itemSum + Number(item.quantity || 0),
-        0,
-      ),
-    0,
-  );
   useEffect(() => {
     setCurrentPage(1);
   }, [period, sellerFilter, startDate, endDate, sales]);
@@ -178,25 +201,6 @@ function ReportsPage() {
   const pageStart = (currentPage - 1) * pageSize;
   const paginatedSoldItems = soldItems.slice(pageStart, pageStart + pageSize);
 
-  const salesRevenue = filteredSales.reduce(
-    (sum, sale) => sum + Number(sale.total || 0),
-    0,
-  );
-
-  const stockUnits = drugs.reduce(
-    (sum, drug) => sum + Number(drug.quantity || 0),
-    0,
-  );
-  const purchaseValue = drugs.reduce(
-    (sum, drug) =>
-      sum + Number(drug.quantity || 0) * Number(drug.purchasePrice || 0),
-    0,
-  );
-  const sellingValue = drugs.reduce(
-    (sum, drug) =>
-      sum + Number(drug.quantity || 0) * Number(drug.sellingPrice || 0),
-    0,
-  );
   const lowStock = drugs.filter((drug) => drug.status === "Low Stock");
   const outOfStock = drugs.filter((drug) => drug.status === "Out of Stock");
 
@@ -315,9 +319,9 @@ function ReportsPage() {
             className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 outline-none focus:border-green-500"
           >
             <option>Today</option>
+            <option>Yesterday</option>
             <option>This week</option>
             <option>This month</option>
-            <option>Last month</option>
             <option>This year</option>
             <option>Custom range</option>
           </select>
@@ -386,48 +390,41 @@ function ReportsPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <ReportMetric
-          icon={Boxes}
-          label="Stock units"
-          value={stockUnits.toLocaleString()}
-          note={`${drugs.length} medicine types`}
-          tone="green"
-        />
-        <ReportMetric
-          icon={CircleDollarSign}
-          label="Inventory value"
-          value={`ETB ${sellingValue.toLocaleString()}`}
-          note={`ETB ${purchaseValue.toLocaleString()} at purchase`}
+          icon={Package}
+          label="Items Sold"
+          value={summary.itemsSold.toLocaleString()}
+          note={`Completed sales · ${period.toLowerCase()}`}
           tone="blue"
         />
         <ReportMetric
-          icon={AlertTriangle}
-          label="Low stock"
-          value={lowStock.length.toLocaleString()}
-          note="Below minimum level"
-          tone="amber"
+          icon={Banknote}
+          label="Total Revenue"
+          value={`ETB ${summary.revenue.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+          note={`Actual sale prices · ${period.toLowerCase()}`}
+          tone="green"
+        />
+        <ReportMetric
+          icon={TrendingUp}
+          label="Drug Profit"
+          value={`ETB ${summary.profit.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+          note="Selling price minus purchase cost"
+          tone="green"
+        />
+        <ReportMetric
+          icon={Receipt}
+          label="Expenses"
+          value={`ETB ${summary.expenses.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+          note="Recorded operating expenses"
+          tone="red"
         />
         <ReportMetric
           icon={ShoppingCart}
-          label="Units sold"
-          value={soldUnits.toLocaleString()}
-          note={`${filteredSales.length} recorded sales · ${period.toLowerCase()}`}
-          tone="green"
-        />
-        <ReportMetric
-          icon={CircleDollarSign}
-          label="Sales revenue"
-          value={`ETB ${salesRevenue.toLocaleString()}`}
-          note={`Recorded sales · ${period.toLowerCase()}`}
+          label="Purchases"
+          value={`ETB ${summary.purchases.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+          note="Medicine purchase records"
           tone="blue"
-        />
-        <ReportMetric
-          icon={CalendarDays}
-          label="Out of stock"
-          value={outOfStock.length.toLocaleString()}
-          note="Unavailable medicines"
-          tone="red"
         />
       </div>
 
@@ -617,7 +614,7 @@ function ReportMetric({ icon: Icon, label, value, note, tone }) {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-sm font-medium text-slate-500">{label}</p>

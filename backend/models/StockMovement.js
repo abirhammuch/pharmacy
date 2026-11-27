@@ -53,6 +53,12 @@ const stockMovementSchema = new mongoose.Schema(
       default: "",
       immutable: true,
     },
+    unitCost: {
+      type: Number,
+      min: 0,
+      default: 0,
+      immutable: true,
+    },
     performedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

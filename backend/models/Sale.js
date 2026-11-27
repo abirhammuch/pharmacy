@@ -37,6 +37,10 @@ const saleItemSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    purchaseCostAtSale: {
+      type: Number,
+      min: 0,
+    },
   },
   { _id: false },
 );
@@ -104,6 +108,11 @@ const saleSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+    status: {
+      type: String,
+      enum: ["completed", "cancelled", "reversed"],
+      default: "completed",
     },
   },
   { timestamps: true },
