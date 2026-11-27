@@ -386,6 +386,12 @@ test(
     );
 
     const localMedicine = await Medicine.create(medicineInput());
+    const secondLocalMedicine = await Medicine.create(
+      medicineInput({
+        name: "Second Sync Test Medicine",
+        batchNumber: randomUUID(),
+      }),
+    );
     const localSaleKey = randomUUID();
 
     const localSaleRequest = {
@@ -393,28 +399,39 @@ test(
       auth: { sub: user._id.toString(), role: "admin" },
       body: {
         paymentMethod: "Cash",
-        items: [{ medicineId: localMedicine._id.toString(), quantity: 2 }],
+        items: [
+          { medicineId: localMedicine._id.toString(), quantity: 2 },
+          {
+            medicineId: secondLocalMedicine._id.toString(),
+            quantity: 1,
+          },
+        ],
       },
       get: () => localSaleKey,
     };
     const localSaleResponse = await callController(createSale, localSaleRequest);
     assert.equal(localSaleResponse.statusCode, 201);
-    assert.equal(localSaleResponse.body.total, 25);
+    assert.equal(localSaleResponse.body.total, 37.5);
     assert.equal(
       (await Medicine.findById(localMedicine._id)).quantity,
       8,
+    );
+    assert.equal(
+      (await Medicine.findById(secondLocalMedicine._id)).quantity,
+      9,
     );
     const outboxSale = await SyncOperation.findOne({
       operationId: localSaleKey,
     }).lean();
     assert.equal(outboxSale.status, "pending");
+    assert.equal(outboxSale.payload.sale.items.length, 2);
     assert.equal(outboxSale.payload.sale.items[0].price, 12.5);
 
     const replayedLocalSale = await callController(createSale, localSaleRequest);
     assert.equal(replayedLocalSale.statusCode, 200);
     assert.equal(
       await StockMovement.countDocuments({ operationId: localSaleKey }),
-      1,
+      2,
     );
     await SyncOperation.updateOne(
       { operationId: localSaleKey },

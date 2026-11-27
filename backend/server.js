@@ -132,6 +132,7 @@ export function createApp({
       path: req.path,
       statusCode,
       errorName: error.name,
+      ...(statusCode >= 500 ? { errorMessage: error.message } : {}),
     });
     return res.status(statusCode).json({ message });
   });

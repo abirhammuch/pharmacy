@@ -48,7 +48,7 @@ async function queueDesktopExpenseOperation(
         },
       },
     ],
-    { session },
+    { session, ordered: true },
   );
 }
 
@@ -111,7 +111,7 @@ export async function createExpense(req, res, next) {
                 cloudVersion: 0,
               },
             ],
-            { session },
+            { session, ordered: true },
           );
           await queueDesktopExpenseOperation(session, expense, "upsert", 0);
         });

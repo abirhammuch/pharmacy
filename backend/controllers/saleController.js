@@ -54,6 +54,20 @@ export async function createSale(req, res, next) {
     return res.status(400).json({ message: "Invalid payment method" });
   }
 
+  const medicineIds = new Set();
+  for (const item of items) {
+    if (!item || !mongoose.isValidObjectId(item.medicineId)) {
+      return res.status(400).json({ message: "Invalid medicine ID" });
+    }
+    const medicineId = String(item.medicineId);
+    if (medicineIds.has(medicineId)) {
+      return res
+        .status(400)
+        .json({ message: "A medicine can only appear once in a sale" });
+    }
+    medicineIds.add(medicineId);
+  }
+
   try {
     const existing = await Sale.findOne({ idempotencyKey });
     if (existing) {
@@ -86,12 +100,9 @@ export async function createSale(req, res, next) {
         }
 
         const saleItems = [];
+        const medicineStates = new Map();
         for (const item of items) {
-          if (!item || !mongoose.isValidObjectId(item.medicineId)) {
-            throw Object.assign(new Error("Invalid medicine ID"), {
-              statusCode: 400,
-            });
-          }
+          const medicineId = String(item.medicineId);
 
           const quantity = Number(item.quantity);
           if (!Number.isInteger(quantity) || quantity < 1) {
@@ -135,6 +146,10 @@ export async function createSale(req, res, next) {
             price,
             subtotal: quantity * price,
           });
+          medicineStates.set(medicineId, {
+            quantityAfter: medicine.quantity - quantity,
+            minStock: medicine.minStock,
+          });
         }
 
         const total = saleItems.reduce((sum, item) => sum + item.subtotal, 0);
@@ -148,13 +163,25 @@ export async function createSale(req, res, next) {
         const movements = [];
 
         for (const saleItem of saleItems) {
+          const medicineState = medicineStates.get(
+            saleItem.medicine.toString(),
+          );
+          const status =
+            medicineState.quantityAfter === 0
+              ? "Out of Stock"
+              : medicineState.quantityAfter <= medicineState.minStock
+                ? "Low Stock"
+                : "In Stock";
           const updatedMedicine = await Medicine.findOneAndUpdate(
             {
               _id: saleItem.medicine,
               archivedAt: null,
               quantity: { $gte: saleItem.quantity },
             },
-            { $inc: { quantity: -saleItem.quantity } },
+            {
+              $inc: { quantity: -saleItem.quantity },
+              $set: { status },
+            },
             { returnDocument: "after", runValidators: true, session },
           );
           if (!updatedMedicine) {
@@ -164,13 +191,6 @@ export async function createSale(req, res, next) {
             );
           }
 
-          updatedMedicine.status =
-            updatedMedicine.quantity === 0
-              ? "Out of Stock"
-              : updatedMedicine.quantity <= updatedMedicine.minStock
-                ? "Low Stock"
-                : "In Stock";
-          await updatedMedicine.save({ session });
           movements.push({
             movementId: crypto.randomUUID(),
             operationId: idempotencyKey,
@@ -203,9 +223,9 @@ export async function createSale(req, res, next) {
               total,
             },
           ],
-          { session },
+          { session, ordered: true },
         );
-        await StockMovement.create(movements, { session });
+        await StockMovement.create(movements, { session, ordered: true });
 
         if (req.app.locals.syncMode === "desktop") {
           const syncSale = sale.toObject();
@@ -221,7 +241,7 @@ export async function createSale(req, res, next) {
                 payload: { sale: syncSale },
               },
             ],
-            { session },
+            { session, ordered: true },
           );
         }
         created = true;

@@ -109,7 +109,10 @@ export async function createMedicine(req, res, next) {
     let medicine;
     try {
       await session.withTransaction(async () => {
-        [medicine] = await Medicine.create([medicineInput], { session });
+        [medicine] = await Medicine.create([medicineInput], {
+          session,
+          ordered: true,
+        });
         const operationId = crypto.randomUUID();
         let movement = null;
         if (medicine.quantity > 0) {
@@ -127,7 +130,7 @@ export async function createMedicine(req, res, next) {
                 performedBy: req.auth.sub,
               },
             ],
-            { session },
+            { session, ordered: true },
           );
         }
         if (req.app.locals.syncMode === "desktop") {
@@ -145,7 +148,7 @@ export async function createMedicine(req, res, next) {
                 },
               },
             ],
-            { session },
+            { session, ordered: true },
           );
         }
       });
@@ -199,7 +202,7 @@ export async function updateMedicine(req, res, next) {
               performedBy: req.auth.sub,
             },
           ],
-          { session },
+          { session, ordered: true },
         );
       }
       if (req.app.locals.syncMode === "desktop") {
@@ -218,7 +221,7 @@ export async function updateMedicine(req, res, next) {
               },
             },
           ],
-          { session },
+          { session, ordered: true },
         );
       }
     });
@@ -266,7 +269,7 @@ export async function deleteMedicine(req, res, next) {
               performedBy: req.auth.sub,
             },
           ],
-          { session },
+          { session, ordered: true },
         );
       }
       medicine.quantity = 0;

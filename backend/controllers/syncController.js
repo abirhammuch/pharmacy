@@ -478,9 +478,9 @@ export async function applySyncedSale(req, res, next) {
               total,
             },
           ],
-          { session },
+          { session, ordered: true },
         );
-        await StockMovement.create(movements, { session });
+        await StockMovement.create(movements, { session, ordered: true });
         result = { saleId: incomingSale.saleId, accepted: true };
       });
     } finally {
@@ -685,7 +685,7 @@ export async function applySyncedInventory(req, res, next) {
                 archivedAt: deletedAt,
               },
             ],
-            { session },
+            { session, ordered: true },
           );
         } else {
           if (movementInput) {
@@ -732,7 +732,7 @@ export async function applySyncedInventory(req, res, next) {
                 performedBy: req.syncDevice.owner,
               },
             ],
-            { session },
+            { session, ordered: true },
           );
         }
         await medicine.save({ session });
@@ -748,7 +748,7 @@ export async function applySyncedInventory(req, res, next) {
               syncedAt: new Date(),
             },
           ],
-          { session },
+          { session, ordered: true },
         );
         result = { catalogVersion: medicine.catalogVersion };
       });
@@ -922,7 +922,7 @@ export async function applySyncedExpense(req, res, next) {
               syncedAt: new Date(),
             },
           ],
-          { session },
+          { session, ordered: true },
         );
       });
     } finally {
