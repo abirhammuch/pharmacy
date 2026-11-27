@@ -31,13 +31,14 @@ test("Vercel API app reports missing database configuration", async () => {
   });
 });
 
-test("Vercel API app allows the deployed frontend login preflight", async () => {
+test("Vercel API app allows deployed frontend login and sale preflight headers", async () => {
   const response = await fetch(`${baseUrl}/api/users/login`, {
     method: "OPTIONS",
     headers: {
       Origin: "https://pharmacymgt-nine.vercel.app",
       "Access-Control-Request-Method": "POST",
-      "Access-Control-Request-Headers": "content-type,authorization",
+      "Access-Control-Request-Headers":
+        "content-type,authorization,idempotency-key",
     },
   });
 
@@ -58,7 +59,7 @@ test("Vercel API app allows the deployed frontend login preflight", async () => 
       .get("access-control-allow-headers")
       .split(",")
       .map((header) => header.trim().toLowerCase()),
-    ["content-type", "authorization"],
+    ["content-type", "authorization", "idempotency-key"],
   );
 });
 

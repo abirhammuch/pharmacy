@@ -29,7 +29,8 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
   const [loading, setLoading] = useState(false);
   const [onlineLoading, setOnlineLoading] = useState(false);
   const [cloudApiUrl, setCloudApiUrl] = useState(
-    import.meta.env.VITE_CLOUD_API_URL || "",
+    import.meta.env.VITE_CLOUD_API_URL ||
+      "https://pharmacyapp-jet.vercel.app/api",
   );
   const isDesktop = Boolean(window.pharmacyDesktop?.isDesktop);
 
@@ -56,7 +57,13 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Unable to sign in.");
+        const message = data.message || "Unable to sign in.";
+        if (isDesktop && response.status === 401) {
+          throw new Error(
+            `${message}. If this is your first sign-in on this desktop, use "Sign in online / renew offline access" while connected to the internet.`,
+          );
+        }
+        throw new Error(message);
       }
 
       if (!data.user || data.user.role !== role) {

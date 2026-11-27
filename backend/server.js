@@ -61,7 +61,7 @@ export function createApp({
         return callback(new Error("Origin is not allowed by CORS"));
       },
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"],
+      allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
     }),
   );
   app.use(express.json({ limit: "1mb" }));
