@@ -5,4 +5,5 @@
     MessageBox MB_ICONSTOP|MB_OK "MongoDB setup failed. Install MongoDB Community Server and try again. No pharmacy data was intentionally deleted."
     Abort
   ${endif}
+  System::Call 'shell32::SHChangeNotify(i 0x00008000, i 0x0000, p 0, p 0)'
 !macroend

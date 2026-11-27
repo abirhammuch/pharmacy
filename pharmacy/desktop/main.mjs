@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+app.setAppUserModelId("com.wereb.pharmacy");
 const instanceLock = app.requestSingleInstanceLock();
 let backendHandle;
 let syncWorker;
@@ -149,7 +150,12 @@ function createWindow() {
     minWidth: 360,
     minHeight: 600,
     title: "Wereb Pharmacy",
-    icon: path.join(currentDirectory, "..", "public", "pharmacy-icon.png"),
+    icon: path.join(
+      currentDirectory,
+      "..",
+      "public",
+      process.platform === "win32" ? "pharmacy-icon.ico" : "pharmacy-icon.png",
+    ),
     webPreferences: {
       preload: path.join(currentDirectory, "preload.cjs"),
       contextIsolation: true,
