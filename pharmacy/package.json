@@ -1,7 +1,7 @@
 {
   "name": "pharmacy",
   "private": true,
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Wereb Pharmacy management application",
   "author": "Wereb Pharmacy",
   "type": "module",
@@ -25,7 +25,7 @@
     "appId": "com.wereb.pharmacy",
     "productName": "Wereb Pharmacy",
     "directories": {
-      "output": "release-0.0.3"
+      "output": "release-0.0.4"
     },
     "files": [
       "dist/**/*",
