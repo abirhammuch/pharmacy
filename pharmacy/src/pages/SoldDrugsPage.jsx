@@ -12,6 +12,35 @@ import {
 import { AppContext } from "../context/AppContext";
 import { apiUrl } from "../lib/api";
 
+function matchesSaleDate(dateValue, period, startDate, endDate) {
+  const saleDate = new Date(dateValue);
+  if (Number.isNaN(saleDate.getTime())) return false;
+  if (period === "All time") return true;
+
+  if (period === "Custom range") {
+    const start = startDate ? new Date(`${startDate}T00:00:00`) : null;
+    const end = endDate ? new Date(`${endDate}T23:59:59.999`) : null;
+    return (!start || saleDate >= start) && (!end || saleDate <= end);
+  }
+
+  const now = new Date();
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+
+  if (period === "Today") {
+    return saleDate >= start && saleDate <= now;
+  }
+  if (period === "This week") {
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  } else if (period === "This month") {
+    start.setDate(1);
+  } else if (period === "This year") {
+    start.setMonth(0, 1);
+  }
+
+  return saleDate >= start && saleDate <= now;
+}
+
 function getMedicineName(item, medicines) {
   const itemIds = [
     item.medicineId,
@@ -33,6 +62,7 @@ function SoldDrugsPage() {
   const [medicines, setMedicines] = useState([]);
   const [search, setSearch] = useState("");
   const [sellerFilter, setSellerFilter] = useState("all");
+  const [datePeriod, setDatePeriod] = useState("All time");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(true);
@@ -97,7 +127,6 @@ function SoldDrugsPage() {
         })),
       )
       .filter((item) => {
-        const saleDate = new Date(item.date);
         const matchesSearch =
           !query ||
           [item.name, item.saleId, item.soldBy].some((value) =>
@@ -107,20 +136,27 @@ function SoldDrugsPage() {
           );
         const matchesSeller =
           sellerFilter === "all" || item.soldById === sellerFilter;
-        const matchesStart =
-          !startDate ||
-          saleDate >= new Date(`${startDate}T00:00:00`);
-        const matchesEnd =
-          !endDate ||
-          saleDate <= new Date(`${endDate}T23:59:59.999`);
+        const matchesDate = matchesSaleDate(
+          item.date,
+          datePeriod,
+          startDate,
+          endDate,
+        );
         return (
           matchesSearch &&
           matchesSeller &&
-          matchesStart &&
-          matchesEnd
+          matchesDate
         );
       });
-  }, [sales, medicines, search, sellerFilter, startDate, endDate]);
+  }, [
+    sales,
+    medicines,
+    search,
+    sellerFilter,
+    datePeriod,
+    startDate,
+    endDate,
+  ]);
 
   const sellers = useMemo(() => {
     const uniqueSellers = new Map();
@@ -135,7 +171,7 @@ function SoldDrugsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, sellerFilter, startDate, endDate, sales]);
+  }, [search, sellerFilter, datePeriod, startDate, endDate, sales]);
 
   const totalPages = Math.max(1, Math.ceil(soldItems.length / pageSize));
   const pageStart = (currentPage - 1) * pageSize;
@@ -257,7 +293,7 @@ function SoldDrugsPage() {
               Export CSV
             </button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
             <div className="relative sm:col-span-2 xl:col-span-1">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -286,28 +322,54 @@ function SoldDrugsPage() {
                 </option>
               ))}
             </select>
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
-              From
-              <input
-                type="date"
-                aria-label="Start date"
-                value={startDate}
-                max={endDate || undefined}
-                onChange={(event) => setStartDate(event.target.value)}
-                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-700 outline-none"
-              />
+            <label className="sr-only" htmlFor="sold-drugs-period">
+              Filter by date period
             </label>
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
-              To
-              <input
-                type="date"
-                aria-label="End date"
-                value={endDate}
-                min={startDate || undefined}
-                onChange={(event) => setEndDate(event.target.value)}
-                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-700 outline-none"
-              />
-            </label>
+            <select
+              id="sold-drugs-period"
+              value={datePeriod}
+              onChange={(event) => {
+                setDatePeriod(event.target.value);
+                if (event.target.value !== "Custom range") {
+                  setStartDate("");
+                  setEndDate("");
+                }
+              }}
+              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+            >
+              <option>All time</option>
+              <option>Today</option>
+              <option>This week</option>
+              <option>This month</option>
+              <option>This year</option>
+              <option>Custom range</option>
+            </select>
+            {datePeriod === "Custom range" && (
+              <>
+                <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+                  From
+                  <input
+                    type="date"
+                    aria-label="Start date"
+                    value={startDate}
+                    max={endDate || undefined}
+                    onChange={(event) => setStartDate(event.target.value)}
+                    className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-700 outline-none"
+                  />
+                </label>
+                <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-500 focus-within:border-green-500">
+                  To
+                  <input
+                    type="date"
+                    aria-label="End date"
+                    value={endDate}
+                    min={startDate || undefined}
+                    onChange={(event) => setEndDate(event.target.value)}
+                    className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-700 outline-none"
+                  />
+                </label>
+              </>
+            )}
           </div>
         </div>
 
