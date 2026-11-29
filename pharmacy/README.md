@@ -1,161 +1,168 @@
-# Wereb Pharmacy
+# Wereb Pharmacy: App User Guide
 
-The application has a React/Vite client in `pharmacy/` and an Express/Mongoose
-API in `backend/`. MongoDB credentials and JWT secrets belong only in backend
-environment files. The frontend receives only a public API URL through
-`VITE_API_URL`.
+This guide explains how to use Wereb Pharmacy for daily sales and stock
+management.
 
-## Hosted website
+## Sign in
 
-1. Configure the hosted backend from `backend/.env.production.example`. Set
-   `MONGO_URI` to the Atlas connection string, replace `JWT_SECRET` with a
-   strong random value, and set `CORS_ORIGINS` to the deployed website origin.
-2. Set `VITE_API_URL` to the deployed backend API URL, using
-   `pharmacy/.env.production.example` as a template.
-3. From `pharmacy/`, run:
+1. Open the Wereb Pharmacy website or desktop app.
+2. Choose the correct sign-in type:
+   - **Seller login**: sell medicines and view your sales.
+   - **Admin login**: access every part of the application.
+3. Enter your email and password.
+4. Select **Sign in**.
 
-   ```powershell
-   npm install
-   npm run build
-   ```
+On the desktop app, an internet connection is only required for online sign-in
+and cloud synchronization. An administrator or seller may use local offline
+access after the account has been authorized online on that computer.
 
-4. Deploy `pharmacy/dist/` as the website and deploy `backend/` as the API.
-   The mobile browser communicates with Atlas only through that API.
+## Admin features
 
-## Deploy frontend and API on Vercel
+Admins can open these pages from the left menu:
 
-Create two Vercel projects from this repository, one for each workspace folder.
-Keep the API and frontend secrets out of Git; enter the backend values directly
-in the Vercel project settings.
+| Page | Use |
+| --- | --- |
+| Dashboard | Review sales, revenue, stock, and recent activity. |
+| Inventory | Search medicines and view or update stock details. |
+| Drugs | Review drugs that are out of stock. |
+| Purchase | Record medicines received from a supplier. |
+| Sell Medicine | Add medicines to a sale cart and complete a sale. |
+| Sold Drugs | Search and review completed sales. |
+| Expiry Tracker | Check medicines that are expired or near expiry. |
+| Expenses | Record and review pharmacy expenses. |
+| Seller Management | Create and manage seller accounts. |
+| Reports | Review reporting data and date ranges. |
+| Settings | Change the password and configure desktop cloud synchronization. |
 
-1. Create the backend project with **Root Directory** `backend`. Vercel detects
-   the Express app in `server.js`. Add these Production Environment Variables:
-   `MONGO_URI`, `JWT_SECRET`, and `CORS_ORIGINS`. `MONGO_URI` must be the full
-   Atlas connection URI, and `JWT_SECRET` must be a long random secret.
-   `CORS_ORIGINS` must contain the exact frontend origin (no trailing slash).
-   `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only needed for initial admin
-   registration. Configure MongoDB Atlas network access for the Vercel
-   function's egress.
-2. Deploy the backend and check `https://your-backend.vercel.app/healthz`; it
-   should return `{"status":"ok"}` after MongoDB is reachable.
-   A `503` from `/healthz` or `/api/users/login` means the backend could not
-   connect to MongoDB; check that `MONGO_URI` is set in the backend project's
-   **Production** environment, then inspect Vercel Function Logs for the
-   connection error. Also verify the Atlas database user, password/URI encoding,
-   database name, and Atlas Network Access rules. Never put these credentials
-   in frontend variables or source files.
-3. Create the frontend project with **Root Directory** `pharmacy`. Vercel
-   detects Vite; set `VITE_API_URL` to
-   `https://your-backend.vercel.app/api` in the frontend project's Production
-   Environment Variables, then deploy.
-4. After the backend environment is configured, create the first hosted
-   administrator once using `POST /api/users/admin/register`. Remove
-   `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the backend project's environment
-   variables and redeploy after registration; then sign in through the frontend.
+Sellers have access only to **Dashboard**, **Sell Medicine**, and
+**Sold Drugs**.
 
-The frontend project includes an SPA rewrite for client-side routes. If you
-change either project's production domain, update the corresponding
-`CORS_ORIGINS` or `VITE_API_URL` value and redeploy. Never put MongoDB
-credentials, JWT secrets, or admin passwords in `VITE_*` variables.
+## Record a purchase
 
-## Local web development
+Use **Purchase** when medicine stock is received.
 
-The local API defaults to port `7000`. From separate terminals, run:
+1. Select **Add Purchase**.
+2. Enter the medicine name, category, medicine type, strength, manufacturer,
+   batch number, and expiry date.
+3. Enter the supplier, purchase price, selling price, quantity, unit, and
+   minimum stock level.
+4. Select the purchase payment type.
+5. Select **Save Purchase**.
 
-```powershell
-Push-Location backend
-npm run server
-Pop-Location
-Push-Location pharmacy
-npm run dev
-Pop-Location
-```
+Check that the batch number and expiry date are correct. These details help the
+application detect expiry and stock issues later.
 
-The Vite development client defaults to `http://localhost:7000/api`. The
-desktop build uses its separate local API on port `5001`.
+## Make a sale
 
-## Windows desktop build
+Use **Sell Medicine**.
 
-The desktop requires MongoDB Community Server installed and running as the
-`MongoDB` Windows service. Back up any existing pharmacy database before
-installing. The installer requests administrator permission, enables the `rs0`
-replica-set configuration, backs up the MongoDB configuration before editing
-it, and restarts the service if configuration changes are required.
+1. Search for a medicine by name, generic name, brand name, or batch number.
+2. Select **Add** to place the medicine in the sale cart.
+3. Adjust the quantity with **+** or **-**.
+4. Choose **Cash**, or another available payment method.
+5. Review the total.
+6. Select **Complete Sale**.
 
-From `pharmacy/`:
+The quantity is reduced from inventory when the sale is completed. Do not
+process a sale again if the application has already shown it as completed.
+The sale history is available in **Sold Drugs**.
 
-```powershell
-npm ci
-npm install --prefix ..\backend
-npm run desktop:dev
-npm run dist:win
-```
+## Review inventory
 
-Set `VITE_CLOUD_API_URL` in `pharmacy/.env.desktop` to the hosted API URL ending
-in `/api` before building. It can also be entered on the desktop sign-in page.
-The hosted backend must be configured from `backend/.env.production.example`
-with Atlas credentials, a unique `JWT_SECRET`, and `ADMIN_EMAIL` /
-`ADMIN_PASSWORD`. Create the first cloud administrator once by posting to
-`/api/users/admin/register`; this endpoint is disabled after an admin exists.
+Use **Inventory** to search and manage medicine records. The inventory shows
+stock quantity, category, batch, pricing, and expiry information. Use the
+**Drugs** page to focus on medicines with no stock.
 
-The Windows installer is written to `pharmacy/release-0.0.7/`. The build checks
-that every backend production dependency resolves before packaging. Electron runs the
-existing Express API on `127.0.0.1:5001`, serves the production Vite build, and
-uses context isolation, a sandboxed renderer, disabled Node integration, and a
-limited preload bridge. The installer includes the backend's installed runtime
-dependencies so the bundled Express API can start. Rebuild the installer after
-changing backend dependencies. The desktop database defaults to
-`mongodb://127.0.0.1:27017/pharmacy_management`.
+Use **Expiry Tracker** to find medicines that have expired or need attention
+soon.
 
-On each desktop, an administrator must sign in online once to provision the
-local account, register that device for cloud sync, and grant 72-hour offline
-authorization to matching local accounts. Each seller who needs offline access
-must also sign in online on that desktop once. Local authorization expires
-after 72 hours and requires another hosted sign-in to renew. The desktop sync
-worker retries pending sales, inventory, and expense operations, stores device
-credentials using Windows secure storage, and reports conflicts in Settings.
-Cloud stock and price are checked before accepting an offline sale; conflicts
-are not silently forced. A disconnected device can revoke its own sync
-registration from Settings, but there is not yet a remote admin screen for
-revoking a lost device.
+## Record an expense
 
-For an existing local database, reconcile its medicine catalog with the cloud
-catalog before offline selling. Sync matches by shared medicine ID, legacy ID,
-or exact medicine name, generic name, batch, strength, manufacturer, and unit.
-Unmatched old local records remain local and can result in a visible sync
-conflict if sold. Never copy MongoDB collections directly between databases.
+Use **Expenses**.
 
-## Verification and limitations
+1. Select **Add Expense**.
+2. Enter the expense name or description.
+3. Enter the amount in ETB.
+4. Select the category and date.
+5. Save the expense.
 
-Run the unit tests and production builds from the repository root:
+Use search and date filters to find an expense in the list.
 
-```powershell
-Push-Location backend
-npm test
-Pop-Location
-Push-Location pharmacy
-npm run build
-npm run build:desktop
-npm run lint
-Pop-Location
-```
+## Manage sellers
 
-The transaction integration tests are opt-in. Point `MONGODB_TEST_URI` at a
-local MongoDB replica set; tests create a random database and drop only that
-database when finished:
+An admin can use **Seller Management** to:
 
-```powershell
-$env:MONGODB_TEST_URI = "mongodb://127.0.0.1:27017/?replicaSet=rs0"
-Push-Location backend
-npm test
-Pop-Location
-Remove-Item Env:\MONGODB_TEST_URI
-```
+- Create a seller account.
+- Search the seller or customer list.
+- Update account details when editing is available.
+- Review account status and assigned role.
 
-The integration tests cover local sale/outbox persistence, retry and idempotent
-cloud handlers, and worker behavior against a local fake API. They do not
-replace a staging test with separate local and Atlas databases. No hosted API
-domain or rotated Atlas credential is configured in this repository, so live
-Atlas synchronization and multi-device conflict behavior remain unverified.
-The installer has been built but not run against the installed MongoDB service.
-Run a staging test before relying on the application for production inventory.
+Give seller accounts only to authorized pharmacy personnel.
+
+## Change the password
+
+1. Open **Settings**.
+2. Under **Change admin password**, enter the current password.
+3. Enter the new password and confirm it.
+4. Select **Update password**.
+
+The new password must be at least six characters. Use a unique password that
+only authorized staff know.
+
+## Desktop cloud synchronization
+
+Cloud synchronization is available in **Settings** on the Windows desktop app.
+
+To connect:
+
+1. Enter a cloud administrator email and password.
+2. Select **Connect / reconnect**.
+3. Use **Sync now** to start a synchronization check.
+
+The status panel shows whether the device is connected, the last successful
+sync, pending operations, and any last error.
+
+If an operation requires review, open the **Operations needing admin review**
+section. Read the displayed error before selecting a retry option. Inventory
+and expense conflicts may ask for confirmation before local data is applied
+over cloud data.
+
+To stop synchronization, select **Disconnect**.
+
+## Troubleshooting
+
+### “Cannot reach the server”
+
+- Check that the internet connection is available for a hosted website.
+- On a desktop app, confirm that the local application and its bundled backend
+  are running.
+- Ask the administrator to check the server or cloud API status.
+
+### Sign-in fails
+
+- Confirm that the email belongs to the selected account type.
+- Check that the password is correct.
+- Sellers must use **Seller login**; administrators must use **Admin login**.
+- For desktop offline sign-in, ensure the account was previously authorized
+  online on that computer. Offline authorization expires after 72 hours.
+
+### A sale is not showing
+
+- Open **Sold Drugs** and use the search or date filters.
+- Refresh or restart the app if the list is stale.
+- Check **Settings** on desktop for synchronization errors.
+
+### Synchronization reports a conflict
+
+Do not retry repeatedly without reading the conflict. Cloud stock and prices
+are checked before offline sales are accepted. Resolve inventory or pricing
+differences first, then use **Sync now** or the reviewed retry action.
+
+## Safe daily use
+
+- Verify medicine name, batch number, quantity, and expiry date before saving.
+- Do not share administrator credentials.
+- Check low-stock and expiry reports regularly.
+- Keep at least one backup or hosted copy of important pharmacy data.
+- Review synchronization conflicts instead of ignoring them.
+- Sign out or lock the computer when the workstation is unattended.
