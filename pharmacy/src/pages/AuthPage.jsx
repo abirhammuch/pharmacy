@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import logo from "../../public/pharmacy-icon.png";
 import {
   BarChart3,
   Eye,
@@ -142,11 +143,7 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
           className="auth-brand"
           aria-label="Go to seller login"
         >
-          <svg className="auth-brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 5c8 0 14 6 14 14 0 5-3 10-7 12v10H25V31c-5-2-8-7-8-12C17 11 24 5 32 5Z" fill="white" />
-            <path d="M25 36H15c-7 0-12-5-12-12 0 13 7 20 18 20h4v7h14v-7h4c11 0 18-7 18-20 0 7-5 12-12 12H39v-7h-6v7h-8Z" fill="white" />
-            <path d="M29 30h6v22h-6z" fill="#38B683" />
-          </svg>
+         <img src={logo} alt="Wereb Pharmacy Logo" className="auth-brand-logo" />
           <span>
             <strong>Wereb Pharmacy</strong>
             <small>Management System</small>
@@ -181,16 +178,13 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
             className="auth-mobile-brand"
             aria-label="Go to seller login"
           >
-            <Pill size={21} />
+            <img src={logo} alt="Wereb Pharmacy Logo" className="auth-mobile-logo" />
             <span>Wereb Pharmacy</span>
           </button>
 
           <div className="auth-card-heading">
             <div className="auth-card-emblem">
-              <svg viewBox="0 0 64 64" aria-hidden="true">
-                <path d="M27 7h10v15h15v10H37v15H27V32H12V22h15Z" fill="#2FB181" />
-                <path d="M12 36h7c3 10 8 14 16 14 8 0 13-5 15-14h6c-2 13-10 21-21 21S14 49 12 36Z" fill="#1C9B74" />
-              </svg>
+              <img src={logo} alt="Wereb Pharmacy Logo" className="auth-card-logo" />
             </div>
             <div className="auth-card-rule">
               <span />
