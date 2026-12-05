@@ -8,6 +8,7 @@ import {
   getLocalSyncStatus,
   getSyncCatalog,
   getSyncChanges,
+  getSyncSales,
   registerSyncDevice,
   retryLocalSyncOperation,
   revokeSyncDevice,
@@ -19,6 +20,7 @@ syncRoutes.post("/devices/register", authenticate, registerSyncDevice);
 syncRoutes.post("/devices/revoke", authenticateSyncDevice, revokeSyncDevice);
 syncRoutes.get("/catalog", authenticateSyncDevice, getSyncCatalog);
 syncRoutes.get("/changes", authenticateSyncDevice, getSyncChanges);
+syncRoutes.get("/sales", authenticateSyncDevice, getSyncSales);
 syncRoutes.post("/sales", authenticateSyncDevice, applySyncedSale);
 syncRoutes.post("/inventory", authenticateSyncDevice, applySyncedInventory);
 syncRoutes.post("/expenses", authenticateSyncDevice, applySyncedExpense);

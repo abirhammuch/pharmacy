@@ -69,6 +69,7 @@ async function callController(controller, request) {
 
 async function startFakeCloud() {
   const sales = [];
+  const onlineSales = [];
   const inventory = [];
   const expenses = [];
   const expenseVersions = new Map();
@@ -98,6 +99,29 @@ async function startFakeCloud() {
       });
     }
     if (route === "/api/sync/sales") {
+      if (request.method === "GET") {
+        const query = new URL(request.url, "http://127.0.0.1").searchParams;
+        const since = new Date(query.get("since") || 0);
+        const cursorId = query.get("cursorId") || "";
+        const changes = [...sales, ...onlineSales]
+          .filter((sale) => {
+            const createdAt = new Date(sale.createdAt);
+            return (
+              createdAt > since ||
+              (createdAt.getTime() === since.getTime() &&
+                sale._id > cursorId)
+            );
+          })
+          .sort((left, right) =>
+            new Date(left.createdAt) - new Date(right.createdAt) ||
+            left._id.localeCompare(right._id),
+          );
+        return send(200, {
+          serverTime: new Date(),
+          sales: changes,
+          hasMore: false,
+        });
+      }
       if (failNextSale) {
         failNextSale = false;
         return send(503, { message: "Temporary test outage" });
@@ -165,6 +189,9 @@ async function startFakeCloud() {
     movements,
     failNextSale() {
       failNextSale = true;
+    },
+    seedSale(sale) {
+      onlineSales.push(sale);
     },
     failNextExpense() {
       failNextExpense = true;
@@ -695,11 +722,7 @@ test(
           );
           assert.match(outboxSale.lastError, /Temporary test outage/);
 
-          await SyncOperation.updateOne(
-            { operationId: saleKey },
-            { $set: { nextAttemptAt: new Date(0) } },
-          );
-          await worker.runOnce();
+          await worker.networkAvailable();
           outboxSale = await SyncOperation.findOne({
             operationId: saleKey,
           }).lean();
@@ -710,6 +733,43 @@ test(
             cloud.sales[0].items[0].medicineId,
             medicine._id.toString(),
           );
+
+          const onlineSaleCreatedAt = new Date(Date.now() + 10);
+          const onlineSaleId = new mongoose.Types.ObjectId().toString();
+          const onlineSaleKey = randomUUID();
+          const onlineSaleNumber = `SL-${randomUUID().toUpperCase()}`;
+          cloud.seedSale({
+            _id: onlineSaleId,
+            idempotencyKey: onlineSaleKey,
+            saleId: onlineSaleNumber,
+            date: onlineSaleCreatedAt,
+            createdAt: onlineSaleCreatedAt,
+            updatedAt: onlineSaleCreatedAt,
+            soldByEmail: user.email,
+            customer: "Online customer",
+            paymentMethod: "Cash",
+            amountReceived: 25,
+            balanceDue: 0,
+            items: [{
+              medicine: medicine._id.toString(),
+              medicineId: medicine._id.toString(),
+              cloudMedicineId: medicine._id.toString(),
+              name: medicine.name,
+              quantity: 1,
+              price: 25,
+              subtotal: 25,
+            }],
+            total: 25,
+            status: "completed",
+          });
+          await worker.runOnce();
+          const downloadedSale = await Sale.findOne({
+            idempotencyKey: onlineSaleKey,
+          }).lean();
+          assert.ok(downloadedSale);
+          assert.equal(downloadedSale.saleId, onlineSaleNumber);
+          assert.equal(downloadedSale.soldBy.toString(), user._id.toString());
+          assert.equal(downloadedSale.items[0].medicine.toString(), medicine._id.toString());
 
           const movementId = new mongoose.Types.ObjectId().toString();
           cloud.movements.push({

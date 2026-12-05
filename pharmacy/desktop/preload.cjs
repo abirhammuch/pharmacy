@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("pharmacyDesktop", {
     ipcRenderer.invoke("desktop:sync-status", localToken),
   syncNow: (localToken) =>
     ipcRenderer.invoke("desktop:sync-now", localToken),
+  syncImmediately: () => ipcRenderer.invoke("desktop:sync-immediately"),
   connectCloud: (credentials) =>
     ipcRenderer.invoke("desktop:connect-cloud", credentials),
   authenticateOnline: (credentials) =>

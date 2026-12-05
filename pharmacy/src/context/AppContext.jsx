@@ -76,6 +76,24 @@ export function AppContextProvider({ children }) {
     setToast((current) => (current?.id === id ? null : current));
   }, []);
 
+  const syncImmediately = useCallback(async () => {
+    if (!window.pharmacyDesktop?.isDesktop) return;
+    try {
+      await window.pharmacyDesktop.syncImmediately();
+    } catch (error) {
+      showToast("error", `Unable to start synchronization: ${error.message}`);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!window.pharmacyDesktop?.isDesktop) return undefined;
+    const handleOnline = () => {
+      void syncImmediately();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [syncImmediately]);
+
   useEffect(() => {
     if (!auth.token) return undefined;
     const expiresAt = getTokenExpiration(auth.token);
@@ -104,6 +122,7 @@ export function AppContextProvider({ children }) {
     logout,
     showToast,
     dismissToast,
+    syncImmediately,
   };
 
   return <AppContext.Provider value={values}>{children}</AppContext.Provider>;

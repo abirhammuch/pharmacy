@@ -267,6 +267,39 @@ export async function getSyncChanges(req, res, next) {
   }
 }
 
+export async function getSyncSales(req, res, next) {
+  const since = req.query.since ? new Date(req.query.since) : new Date(0);
+  const cursorId = req.query.cursorId || "";
+  if (
+    Number.isNaN(since.getTime()) ||
+    (cursorId && !mongoose.isValidObjectId(cursorId))
+  ) {
+    return res.status(400).json({ message: "Invalid sale synchronization cursor" });
+  }
+
+  try {
+    const cursorFilter = cursorId
+      ? {
+          $or: [
+            { createdAt: { $gt: since } },
+            { createdAt: since, _id: { $gt: cursorId } },
+          ],
+        }
+      : { createdAt: { $gt: since } };
+    const sales = await Sale.find({ status: "completed", ...cursorFilter })
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(1000)
+      .lean();
+    return res.json({
+      serverTime: new Date(),
+      sales,
+      hasMore: sales.length === 1000,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 function validateSyncedSale(sale) {
   if (
     !sale ||

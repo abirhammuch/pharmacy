@@ -122,6 +122,12 @@ To connect:
 The status panel shows whether the device is connected, the last successful
 sync, pending operations, and any last error.
 
+Desktop sales are sent to the cloud as soon as they are recorded and the
+internet connection is available. Sales made online are also copied into the
+desktop's local sales history during synchronization. The desktop retries
+pending operations immediately when connectivity returns; periodic retries
+remain enabled as a fallback.
+
 If an operation requires review, open the **Operations needing admin review**
 section. Read the displayed error before selecting a retry option. Inventory
 and expense conflicts may ask for confirmation before local data is applied

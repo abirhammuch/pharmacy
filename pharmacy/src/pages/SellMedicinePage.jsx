@@ -22,7 +22,7 @@ async function readJsonResponse(response) {
 }
 
 function SellMedicinePage({ onNavigate }) {
-  const { auth, showToast } = useContext(AppContext);
+  const { auth, showToast, syncImmediately } = useContext(AppContext);
   const [drugs, setDrugs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saleError, setSaleError] = useState("");
@@ -240,6 +240,7 @@ function SellMedicinePage({ onNavigate }) {
       setRecentSales((current) => [sale, ...current]);
       setCart([]);
       localStorage.removeItem("pharmacyPendingSale");
+      void syncImmediately();
       showToast(
         "success",
         `Sale ${sale.saleId} recorded for ETB ${Number(sale.total).toLocaleString()}.`,

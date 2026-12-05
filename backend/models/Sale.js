@@ -118,6 +118,8 @@ const saleSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+saleSchema.index({ createdAt: 1, _id: 1 });
+
 const Sale = mongoose.models.Sale || mongoose.model("Sale", saleSchema);
 
 export default Sale;

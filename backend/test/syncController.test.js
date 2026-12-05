@@ -4,6 +4,7 @@ import {
   applySyncedSale,
   applySyncedInventory,
   getSyncChanges,
+  getSyncSales,
   registerSyncDevice,
 } from "../controllers/syncController.js";
 
@@ -82,6 +83,18 @@ test("inventory sync rejects a movement for a different medicine", async () => {
 test("stock change sync rejects invalid cursors before database access", async () => {
   const response = createResponse();
   await getSyncChanges(
+    { query: { since: "not-a-date" } },
+    response,
+    (error) => {
+      throw error;
+    },
+  );
+  assert.equal(response.statusCode, 400);
+});
+
+test("sale sync rejects invalid cursors before database access", async () => {
+  const response = createResponse();
+  await getSyncSales(
     { query: { since: "not-a-date" } },
     response,
     (error) => {

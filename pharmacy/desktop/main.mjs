@@ -73,6 +73,11 @@ ipcMain.handle("desktop:sync-now", async (event, localToken) => {
   await syncWorker?.runOnce();
   return syncWorker?.getStatus() || { status: "disconnected" };
 });
+ipcMain.handle("desktop:sync-immediately", async (event) => {
+  assertTrustedSender(event);
+  await syncWorker?.networkAvailable();
+  return syncWorker?.getStatus() || { status: "disconnected" };
+});
 ipcMain.handle("desktop:connect-cloud", async (event, credentials) => {
   assertTrustedSender(event);
   await requireLocalAdmin(credentials?.localToken);

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Expense from "../models/Expense.js";
 import Medicine from "../models/Medicine.js";
+import Sale from "../models/Sale.js";
 import SyncOperation from "../models/SyncOperation.js";
 import SyncState from "../models/SyncState.js";
 import StockMovement from "../models/StockMovement.js";
@@ -374,6 +375,81 @@ async function prepareSalePayload(sale) {
   return sale;
 }
 
+async function importSyncedSale(sale) {
+  const createdAt = new Date(sale?.createdAt);
+  if (
+    !sale ||
+    !mongoose.isValidObjectId(sale._id) ||
+    !sale.idempotencyKey ||
+    !sale.saleId ||
+    Number.isNaN(createdAt.getTime()) ||
+    !Array.isArray(sale.items)
+  ) {
+    throw new Error("Sync sales response contains an invalid sale");
+  }
+  if (
+    await Sale.exists({
+      $or: [{ idempotencyKey: sale.idempotencyKey }, { saleId: sale.saleId }],
+    })
+  ) {
+    return false;
+  }
+
+  const soldByEmail = String(sale.soldByEmail || "").trim().toLowerCase();
+  const localSeller = soldByEmail
+    ? await User.findOne({ email: soldByEmail }).select("_id").lean()
+    : null;
+  const items = [];
+  for (const item of sale.items) {
+    const cloudMedicineId = String(
+      item.cloudMedicineId || item.medicineId || item.medicine || "",
+    );
+    const medicine = mongoose.isValidObjectId(cloudMedicineId)
+      ? (await Medicine.findOne({ cloudMedicineId })) ||
+        (await Medicine.findById(cloudMedicineId))
+      : null;
+    items.push({
+      ...(medicine ? { medicine: medicine._id } : {}),
+      medicineId: medicine?._id.toString() || cloudMedicineId,
+      cloudMedicineId,
+      name: item.name,
+      quantity: item.quantity,
+      price: item.price,
+      subtotal: item.subtotal,
+      ...(item.purchaseCostAtSale === undefined
+        ? {}
+        : { purchaseCostAtSale: item.purchaseCostAtSale }),
+    });
+  }
+
+  try {
+    await Sale.create({
+      idempotencyKey: sale.idempotencyKey,
+      saleId: sale.saleId,
+      date: sale.date,
+      soldBy: localSeller?._id,
+      soldByEmail,
+      customer: sale.customer,
+      paymentMethod: sale.paymentMethod,
+      amountReceived: sale.amountReceived,
+      balanceDue: sale.balanceDue,
+      items,
+      total: sale.total,
+      status: sale.status,
+      createdAt,
+      updatedAt: sale.updatedAt,
+    });
+    return true;
+  } catch (error) {
+    if (error.code === 11000) {
+      if (await Sale.exists({ idempotencyKey: sale.idempotencyKey })) {
+        return false;
+      }
+    }
+    throw error;
+  }
+}
+
 export function createDesktopSyncWorker({
   getCredentials,
   intervalMs = 30_000,
@@ -390,6 +466,15 @@ export function createDesktopSyncWorker({
     } finally {
       activeRun = undefined;
     }
+  }
+
+  async function networkAvailable() {
+    if (activeRun) await activeRun;
+    await SyncOperation.updateMany(
+      { status: "failed" },
+      { $set: { nextAttemptAt: new Date() } },
+    );
+    return runOnce();
   }
 
   async function syncOnce() {
@@ -422,10 +507,13 @@ export function createDesktopSyncWorker({
     let uploadedInventory = 0;
     let uploadedExpenses = 0;
     let downloadedMovements = 0;
+    let downloadedSales = 0;
     try {
       const currentState = await SyncState.findOne({ key: "desktop" }).lean();
       let cursorAt = currentState?.cursorAt || new Date(0);
       let cursorMovementId = currentState?.cursorMovementId || "";
+      let cursorSaleAt = currentState?.cursorSaleAt || new Date(0);
+      let cursorSaleId = currentState?.cursorSaleId || "";
       const initializeCatalog =
         !currentState?.catalogInitialized && !currentState?.lastSyncAt;
       const catalog = await syncCatalog(
@@ -674,6 +762,40 @@ export function createDesktopSyncWorker({
         ? new Date(lastMovement.createdAt)
         : cursorAt;
       const nextMovementId = lastMovement ? lastMovement._id : cursorMovementId;
+      let hasMoreSales = true;
+      while (hasMoreSales) {
+        const saleChanges = await requestJson(
+          getUrl(
+            credentials.baseUrl,
+            `/sync/sales?since=${encodeURIComponent(cursorSaleAt.toISOString())}&cursorId=${encodeURIComponent(cursorSaleId)}`,
+          ),
+          credentials.token,
+        );
+        if (
+          !Array.isArray(saleChanges.sales) ||
+          typeof saleChanges.hasMore !== "boolean"
+        ) {
+          throw new Error("Sync sales response is incomplete");
+        }
+        for (const sale of saleChanges.sales) {
+          if (await importSyncedSale(sale)) downloadedSales += 1;
+        }
+        const lastSale = saleChanges.sales.at(-1);
+        if (lastSale) {
+          cursorSaleAt = new Date(lastSale.createdAt);
+          cursorSaleId = lastSale._id;
+          await SyncState.updateOne(
+            { key: "desktop" },
+            { $set: { cursorSaleAt, cursorSaleId } },
+            { upsert: true },
+          );
+        }
+        hasMoreSales = saleChanges.hasMore;
+        if (hasMoreSales && !lastSale) {
+          throw new Error("Sync sales response has more results but no sales");
+        }
+      }
+
       await SyncState.findOneAndUpdate(
         { key: "desktop" },
         {
@@ -681,6 +803,8 @@ export function createDesktopSyncWorker({
             status: "idle",
             cursorAt: nextCursor,
             cursorMovementId: nextMovementId,
+            cursorSaleAt,
+            cursorSaleId,
             catalogInitialized: true,
             lastSyncAt: new Date(),
             lastError: "",
@@ -689,6 +813,7 @@ export function createDesktopSyncWorker({
               uploadedInventory,
               uploadedExpenses,
               downloadedMovements,
+              downloadedSales,
             },
           },
         },
@@ -717,6 +842,7 @@ export function createDesktopSyncWorker({
       return activeRun;
     },
     runOnce,
+    networkAvailable,
     async getStatus() {
       return (
         (await SyncState.findOne({ key: "desktop" }).lean()) || {
@@ -728,6 +854,7 @@ export function createDesktopSyncWorker({
             uploadedInventory: 0,
             uploadedExpenses: 0,
             downloadedMovements: 0,
+            downloadedSales: 0,
           },
         }
       );
