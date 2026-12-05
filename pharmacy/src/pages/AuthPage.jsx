@@ -143,7 +143,8 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
           className="auth-brand"
           aria-label="Go to seller login"
         >
-         <img src={logo} alt="Wereb Pharmacy Logo" className="auth-brand-logo" />
+         <img 
+          src={logo} alt="Wereb Pharmacy Logo" className="auth-brand-logo w-3" />
           <span>
             <strong>Wereb Pharmacy</strong>
             <small>Management System</small>
