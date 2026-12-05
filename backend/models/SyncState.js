@@ -12,6 +12,7 @@ const syncStateSchema = new mongoose.Schema(
     cursorMovementId: { type: String, default: "" },
     cursorSaleAt: { type: Date, default: new Date(0) },
     cursorSaleId: { type: String, default: "" },
+    salesBackfillComplete: { type: Boolean, default: false },
     catalogInitialized: { type: Boolean, default: false },
     lastSyncAt: { type: Date, default: null },
     lastError: { type: String, default: "" },

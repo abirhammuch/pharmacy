@@ -8,6 +8,7 @@ import {
   applySyncedInventory,
   applySyncedSale,
   getSyncCatalog,
+  getSyncSales,
   retryLocalSyncOperation,
 } from "../controllers/syncController.js";
 import {
@@ -244,6 +245,35 @@ after(async () => {
   await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
 });
+
+test(
+  "cloud sale sync includes legacy sales without a status field",
+  { skip: !isolatedMongoUri },
+  async () => {
+    const idempotencyKey = randomUUID();
+    const saleId = `SL-${randomUUID().toUpperCase()}`;
+    await Sale.collection.insertOne({
+      idempotencyKey,
+      saleId,
+      date: new Date("2020-01-01"),
+      paymentMethod: "Cash",
+      amountReceived: 10,
+      balanceDue: 0,
+      items: [{ name: "Legacy medicine", quantity: 1, price: 10, subtotal: 10 }],
+      total: 10,
+      createdAt: new Date("2020-01-01"),
+      updatedAt: new Date("2020-01-01"),
+    });
+
+    const response = await callController(getSyncSales, {
+      query: { since: new Date(0).toISOString() },
+    });
+    assert.equal(response.statusCode, 200);
+    assert.ok(
+      response.body.sales.some((sale) => sale.idempotencyKey === idempotencyKey),
+    );
+  },
+);
 
 test(
   "desktop offline login, local writes, cloud login, and sync remain independent and idempotent",
@@ -707,6 +737,36 @@ test(
               token: "test-device-token",
             }),
           });
+          const legacySaleCreatedAt = new Date("2020-01-01");
+          const legacySaleKey = randomUUID();
+          cloud.seedSale({
+            _id: new mongoose.Types.ObjectId().toString(),
+            idempotencyKey: legacySaleKey,
+            saleId: `SL-${randomUUID().toUpperCase()}`,
+            date: legacySaleCreatedAt,
+            createdAt: legacySaleCreatedAt,
+            updatedAt: legacySaleCreatedAt,
+            soldByEmail: user.email,
+            customer: "Legacy online customer",
+            paymentMethod: "Cash",
+            amountReceived: 25,
+            balanceDue: 0,
+            items: [{
+              medicine: medicine._id.toString(),
+              medicineId: medicine._id.toString(),
+              cloudMedicineId: medicine._id.toString(),
+              name: medicine.name,
+              quantity: 1,
+              price: 25,
+              subtotal: 25,
+            }],
+            total: 25,
+          });
+          await SyncState.create({
+            key: "desktop",
+            cursorSaleAt: new Date(),
+            cursorSaleId: new mongoose.Types.ObjectId().toString(),
+          });
           cloud.failNextSale();
           await worker.runOnce();
           let outboxSale = await SyncOperation.findOne({
@@ -733,6 +793,7 @@ test(
             cloud.sales[0].items[0].medicineId,
             medicine._id.toString(),
           );
+          assert.ok(await Sale.exists({ idempotencyKey: legacySaleKey }));
 
           const onlineSaleCreatedAt = new Date(Date.now() + 10);
           const onlineSaleId = new mongoose.Types.ObjectId().toString();

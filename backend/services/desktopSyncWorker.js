@@ -512,8 +512,12 @@ export function createDesktopSyncWorker({
       const currentState = await SyncState.findOne({ key: "desktop" }).lean();
       let cursorAt = currentState?.cursorAt || new Date(0);
       let cursorMovementId = currentState?.cursorMovementId || "";
-      let cursorSaleAt = currentState?.cursorSaleAt || new Date(0);
-      let cursorSaleId = currentState?.cursorSaleId || "";
+      let cursorSaleAt = currentState?.salesBackfillComplete
+        ? currentState.cursorSaleAt || new Date(0)
+        : new Date(0);
+      let cursorSaleId = currentState?.salesBackfillComplete
+        ? currentState.cursorSaleId || ""
+        : "";
       const initializeCatalog =
         !currentState?.catalogInitialized && !currentState?.lastSyncAt;
       const catalog = await syncCatalog(
@@ -805,6 +809,7 @@ export function createDesktopSyncWorker({
             cursorMovementId: nextMovementId,
             cursorSaleAt,
             cursorSaleId,
+            salesBackfillComplete: true,
             catalogInitialized: true,
             lastSyncAt: new Date(),
             lastError: "",

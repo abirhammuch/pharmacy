@@ -286,7 +286,7 @@ export async function getSyncSales(req, res, next) {
           ],
         }
       : { createdAt: { $gt: since } };
-    const sales = await Sale.find({ status: "completed", ...cursorFilter })
+    const sales = await Sale.find(cursorFilter)
       .sort({ createdAt: 1, _id: 1 })
       .limit(1000)
       .lean();
