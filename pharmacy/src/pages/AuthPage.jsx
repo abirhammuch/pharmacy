@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff, LockKeyhole, Pill, ShieldCheck } from "lucide-react";
+import {
+  BarChart3,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  Pill,
+  ShieldCheck,
+  Stethoscope,
+  LogIn,
+} from "lucide-react";
 import { apiUrl } from "../lib/api";
 
 const AuthPage = ({ onLogin, role = "seller" }) => {
@@ -110,104 +120,117 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
   };
 
   return (
-    <main className="grid min-h-screen bg-green-50 lg:grid-cols-[1.08fr_0.92fr]">
-      <section className="relative hidden overflow-hidden bg-green-600 lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-        <div
-          className="absolute inset-0 opacity-60"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 2px 2px, rgba(21, 101, 66, 0.22) 1px, transparent 0)",
-            backgroundSize: "28px 28px",
-          }}
-        />
+    <main className="auth-page">
+      <section className="auth-showcase">
+        <div className="auth-showcase-shade" />
+        <div className="pharmacy-shelf" aria-hidden="true">
+          <div className="shelf shelf-one">
+            <i /><i /><i /><i /><i /><i />
+          </div>
+          <div className="shelf shelf-two">
+            <i /><i /><i /><i /><i />
+          </div>
+          <div className="medicine-bottle"><span /></div>
+          <div className="blister blister-one" /><div className="blister blister-two" />
+          <span className="tablet tablet-one" /><span className="tablet tablet-two" />
+          <span className="tablet tablet-three" /><span className="tablet tablet-four" />
+        </div>
+
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="relative flex items-center gap-3 rounded-lg text-left text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="auth-brand"
           aria-label="Go to seller login"
         >
-          <div className="grid h-11 w-11 place-items-center rounded-lg border border-white/40 bg-white/20">
-            <Pill size={24} strokeWidth={2.2} />
-          </div>
-          <span className="text-2xl font-bold">Wereb Pharmacy</span>
+          <svg className="auth-brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M32 5c8 0 14 6 14 14 0 5-3 10-7 12v10H25V31c-5-2-8-7-8-12C17 11 24 5 32 5Z" fill="white" />
+            <path d="M25 36H15c-7 0-12-5-12-12 0 13 7 20 18 20h4v7h14v-7h4c11 0 18-7 18-20 0 7-5 12-12 12H39v-7h-6v7h-8Z" fill="white" />
+            <path d="M29 30h6v22h-6z" fill="#38B683" />
+          </svg>
+          <span>
+            <strong>Wereb Pharmacy</strong>
+            <small>Management System</small>
+          </span>
         </button>
 
-        <div className="relative max-w-xl">
-          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg bg-[#f2c94c] text-[#12372a]">
-            <ShieldCheck size={30} />
-          </div>
-          <h1 className="text-5xl leading-[1.08] font-bold text-white xl:text-6xl">
-            Care you can trust, management you can rely on.
+        <div className="auth-showcase-copy">
+          <h1>
+            Care you can <em>trust,</em><br />
+            management you<br />
+            can <em>rely on.</em>
           </h1>
-          <p className="mt-6 max-w-lg text-lg leading-8 text-green-950">
-            Secure access to inventory, sales, and pharmacy operations.
-          </p>
+          <p>Secure access to inventory, sales, and<br className="hidden xl:block" /> pharmacy operations.</p>
+          <div className="auth-benefits">
+            <div><span><ShieldCheck size={28} /></span><b>Secure<br />Access</b></div>
+            <div><span><BarChart3 size={29} /></span><b>Real-time<br />Insights</b></div>
+            <div><span><Stethoscope size={29} /></span><b>Better<br />Healthcare</b></div>
+          </div>
         </div>
 
-        <p className="relative text-sm text-green-950">
-          Wereb Pharmacy Management System
+        <p className="auth-showcase-footer">
+          <span>Wereb Pharmacy Management System</span>
+          <span>© 2025. All rights reserved.</span>
         </p>
       </section>
 
-      <section className="flex items-center justify-center px-5 py-10 sm:px-10">
-        <div className="w-full max-w-[430px]">
+      <section className="auth-login-side">
+        <div className="auth-card">
           <button
             type="button"
             onClick={() => navigate("/")}
-            className="mb-10 flex items-center gap-3 rounded-lg text-left lg:hidden"
+            className="auth-mobile-brand"
             aria-label="Go to seller login"
           >
-            <div className="grid h-10 w-10 place-items-center rounded-lg bg-green-500 text-white">
-              <Pill size={21} />
-            </div>
-            <span className="text-xl font-bold text-green-800">
-              Wereb Pharmacy
-            </span>
+            <Pill size={21} />
+            <span>Wereb Pharmacy</span>
           </button>
 
-          <div>
-            <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-green-600">
-              {role === "admin" ? "Admin login" : "Seller login"}
-            </p>
-            <h2 className="text-3xl font-bold text-[#17352a] sm:text-4xl">
-              Welcome back
-            </h2>
-            <p className="mt-3 text-sm text-slate-500">
-              Sign in to manage your pharmacy workspace.
-            </p>
+          <div className="auth-card-heading">
+            <div className="auth-card-emblem">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M27 7h10v15h15v10H37v15H27V32H12V22h15Z" fill="#2FB181" />
+                <path d="M12 36h7c3 10 8 14 16 14 8 0 13-5 15-14h6c-2 13-10 21-21 21S14 49 12 36Z" fill="#1C9B74" />
+              </svg>
+            </div>
+            <div className="auth-card-rule">
+              <span />
+              <b>{role === "admin" ? "ADMIN LOGIN" : "SELLER LOGIN"}</b>
+              <span />
+            </div>
+            <h2>Welcome back</h2>
+            <p>Sign in to manage your pharmacy workspace.</p>
           </div>
 
-          <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-            <div>
+          <form className="auth-form" onSubmit={handleSubmit}>
+            <div className="auth-field">
               <label
                 htmlFor="email"
-                className="mb-2 block text-sm font-semibold text-slate-700"
               >
+                <Mail size={16} fill="currentColor" />
                 Email address
               </label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="admin@wereb.com"
-                className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:ring-3 focus:ring-green-500/10"
-              />
+              <div className="auth-input-wrap">
+                <Mail size={18} />
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder={role === "admin" ? "admin@gmail.com" : "seller@gmail.com"}
+                />
+              </div>
             </div>
 
-            <div>
+            <div className="auth-field">
               <label
                 htmlFor="password"
-                className="mb-2 block text-sm font-semibold text-slate-700"
               >
+                <LockKeyhole size={16} fill="currentColor" />
                 Password
               </label>
-              <div className="relative">
-                <LockKeyhole
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                  size={18}
-                />
+              <div className="auth-input-wrap">
+                <LockKeyhole size={18} />
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
@@ -215,25 +238,22 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
-                  className="h-12 w-full rounded-lg border border-slate-300 bg-white py-3 pr-12 pl-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:ring-3 focus:ring-green-500/10"
                 />
                 <button
                   type="button"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword((current) => !current)}
-                  className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-600">
+            <label className="auth-remember">
               <input
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(event) => setRememberMe(event.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 accent-green-500"
               />
               Remember email
             </label>
@@ -241,7 +261,7 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                className="auth-error"
               >
                 {error}
               </div>
@@ -250,34 +270,32 @@ const AuthPage = ({ onLogin, role = "seller" }) => {
             <button
               type="submit"
               disabled={loading}
-              className="h-12 w-full rounded-lg bg-green-500 text-sm font-bold text-white shadow-[0_8px_20px_rgba(34,197,94,0.20)] transition hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
+              className="auth-submit"
             >
+              <LogIn size={18} />
               {loading ? "Signing in..." : "Sign in"}
             </button>
             {isDesktop && (
-              <div className="border-t border-slate-200 pt-5">
-                <p className="text-xs leading-5 text-slate-500">
-                  Sign in with your seller or admin account. The desktop checks
-                  it online when possible and uses previously authorized local
-                  access when offline.
+              <div className="auth-desktop-note">
+                <ShieldCheck size={17} />
+                <p>
+                  Sign in with your seller or admin account. The desktop checks it online
+                  when possible and uses previously authorized local access when offline.
                 </p>
               </div>
             )}
           </form>
 
-          <p className="mt-5 text-center text-sm text-slate-500">
-            {role === "admin" ? "Need seller access?" : "Are you an admin?"}{" "}
-            <Link
-              to={role === "admin" ? "/login" : "/admin/login"}
-              className="font-semibold text-green-700 hover:text-green-800"
-            >
-              {role === "admin" ? "Sign in as seller" : "Sign in as admin"}
-            </Link>
-          </p>
-
-          <p className="mt-8 text-center text-xs text-slate-400">
-            Authorized personnel only
-          </p>
+          <div className="auth-card-divider"><span>or</span></div>
+          <div className="auth-role-switch">
+            <ShieldCheck size={18} />
+            <p>
+              {role === "admin"
+                ? <>Need seller access? <Link to="/login">Sign in as seller</Link></>
+                : <>Are you an admin? <Link to="/admin/login">Sign in as admin</Link></>}
+            </p>
+          </div>
+          <p className="auth-personnel"><LockKeyhole size={13} /> Authorized personnel only</p>
         </div>
       </section>
     </main>
